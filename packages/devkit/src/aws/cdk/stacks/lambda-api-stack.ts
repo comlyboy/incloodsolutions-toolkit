@@ -11,6 +11,7 @@ import { TopicProps } from 'aws-cdk-lib/aws-sns';
 import { QueueProps } from 'aws-cdk-lib/aws-sqs';
 
 import { CustomException } from '@incloodsolutions/toolkit/error';
+import { generateISODate } from '@incloodsolutions/toolkit/utility';
 
 import { IBaseStackProps } from '../../types';
 import {
@@ -43,7 +44,7 @@ import {
  * `stackOptions.policies` adds IAM statements to the function's role.
  *
  * The region defaults to `us-east-1` and the account to `CDK_DEFAULT_ACCOUNT`. Assets go to a
- * `functions/<stage>/` prefix unless a `synthesizer` is passed.
+ * `functions/<stage>/<deploymentId>/` prefix (the id is `generateDateInNumber()`), one folder per deployment, unless a `synthesizer` is passed.
  */
 export class BaseLambdaApiStack extends Stack {
 	/**
@@ -90,7 +91,7 @@ export class BaseLambdaApiStack extends Stack {
 			synthesizer:
 				props?.synthesizer ||
 				new DefaultStackSynthesizer({
-					bucketPrefix: `functions/${props.stackOptions?.stage}/`,
+					bucketPrefix: `lambdas/${props.stackOptions?.stage}/${generateISODate()}/`,
 				}),
 		});
 
