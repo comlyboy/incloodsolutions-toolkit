@@ -3,6 +3,9 @@ import {
 	AddRoutesOptions,
 	HttpApiProps,
 	HttpMethod,
+	WebSocketApiProps,
+	WebSocketRouteOptions,
+	WebSocketStageProps,
 } from 'aws-cdk-lib/aws-apigatewayv2';
 import { RuleProps } from 'aws-cdk-lib/aws-events';
 import { PolicyStatement, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
@@ -67,7 +70,23 @@ export class BaseLambdaApiStack extends Stack {
 			};
 			triggers: {
 				apiGatewayWebSocket?: {
-					isEnabled?: boolean;
+					readonly isEnabled?: boolean;
+					readonly webSocketApiOptions?: WebSocketApiProps;
+
+					/** WebSocket stage configuration options */
+					readonly webSocketStageOptions?: WebSocketStageProps;
+
+					readonly routes?: {
+						/**
+						 * Route path for the WebSocket API
+						 * - Custom route paths (e.g., "notifications")
+						 */
+						path: string;
+						/**
+						 * Optional route configuration for the WebSocket API
+						 */
+						options?: Partial<WebSocketRouteOptions>;
+					}[];
 				};
 				apiGatewayV2?: {
 					isEnabled?: boolean;
@@ -95,6 +114,11 @@ export class BaseLambdaApiStack extends Stack {
 					options?: RuleProps;
 				}
 			};
+			security?: {
+				vpc?: {
+					isEnabled?: boolean
+				}
+			}
 			policies?: { principal: 'lambda'; policy: PolicyStatement }[];
 		}>,
 	) {
@@ -145,7 +169,7 @@ export class BaseLambdaApiStack extends Stack {
 				enableDebug: props?.stackOptions?.enableDebug,
 				options: {
 					lambdaOptions: {
-						...props?.stackOptions?.lambdaOptions,
+						...props?.stackOptions?.lambdaOptions || {},
 						layers: [
 							...(props?.stackOptions?.lambdaOptions?.layers || []),
 							...extraLayers,
@@ -189,7 +213,7 @@ export class BaseLambdaApiStack extends Stack {
 			new BaseApiGatewayWebSocketConstruct(this, 'websocket', {
 				enableDebug: props?.stackOptions?.enableDebug,
 				options: {
-					targetFunction: lambdaFunction
+					targetFunction: lambdaFunction,
 				}
 			})
 		}
