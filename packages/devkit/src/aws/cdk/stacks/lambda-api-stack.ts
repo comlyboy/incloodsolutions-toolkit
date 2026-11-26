@@ -16,6 +16,7 @@ import { generateISODate } from '@incloodsolutions/toolkit/utility';
 import { IBaseStackProps } from '../../types';
 import {
 	BaseApiGatewayV2Construct,
+	BaseApiGatewayWebSocketConstruct,
 	BaseDynamoDBConstruct,
 	BaseEventBridgeConstruct,
 	BaseLambdaConstruct,
@@ -64,16 +65,35 @@ export class BaseLambdaApiStack extends Stack {
 					version: number;
 				}[];
 			};
-			triggersOptions?: {
-				apiGateway?: {
-					options?: HttpApiProps;
+			triggers: {
+				apiGatewayWebSocket?: {
+					isEnabled?: boolean;
+				};
+				apiGatewayV2?: {
+					isEnabled?: boolean;
+					httpProps?: HttpApiProps;
 					routeOptions?: Partial<AddRoutesOptions>[];
 				};
-				sns?: TopicProps;
-				sqs?: QueueProps;
-				s3?: IBucketCdkConstructProps;
-				dynamodb?: IDynamoDbCdkConstructProps;
-				eventBridge?: RuleProps;
+				sns?: {
+					isEnabled?: boolean;
+					options?: TopicProps;
+				}
+				sqs?: {
+					isEnabled?: boolean;
+					options?: QueueProps;
+				}
+				s3?: {
+					isEnabled?: boolean;
+					options?: IBucketCdkConstructProps;
+				}
+				dynamodb?: {
+					isEnabled?: boolean;
+					options?: IDynamoDbCdkConstructProps;
+				}
+				eventBridge?: {
+					isEnabled?: boolean;
+					options?: RuleProps;
+				}
 			};
 			policies?: { principal: 'lambda'; policy: PolicyStatement }[];
 		}>,
@@ -136,29 +156,26 @@ export class BaseLambdaApiStack extends Stack {
 		);
 
 		if (
-			props?.stackOptions?.triggersOptions?.apiGateway &&
-			Object.keys(props?.stackOptions?.triggersOptions?.apiGateway).length
-		) {
+			props?.stackOptions?.triggers?.apiGatewayV2?.isEnabled) {
 			new BaseApiGatewayV2Construct(this, 'apiGateway', {
 				handlerFunctions: [lambdaFunction],
 				enableDebug: props?.stackOptions?.enableDebug,
 				options: {
 					gatewayOptions: {
-						...(props?.stackOptions?.triggersOptions?.apiGateway?.options ||
+						...(props?.stackOptions?.triggers?.apiGatewayV2?.httpProps ||
 							{}),
 						apiName:
-							props?.stackOptions?.triggersOptions?.apiGateway?.options
+							props?.stackOptions?.triggers?.apiGatewayV2?.httpProps
 								?.apiName || props.stackName,
 						corsPreflight: {
-							...(props?.stackOptions?.triggersOptions?.apiGateway?.options
+							...(props?.stackOptions?.triggers?.apiGatewayV2?.httpProps
 								?.corsPreflight || {}),
-							allowOrigins: props?.stackOptions?.triggersOptions?.apiGateway
-								?.options?.corsPreflight?.allowOrigins || ['*'],
+							allowOrigins: props?.stackOptions?.triggers?.apiGatewayV2?.httpProps
+								?.corsPreflight?.allowOrigins || ['*'],
 						},
 					},
 					routeOptions: [
-						...(props?.stackOptions?.triggersOptions?.apiGateway
-							?.routeOptions || []),
+						...(props?.stackOptions?.triggers?.apiGatewayV2?.routeOptions || []),
 						{
 							path: '/{proxy+}',
 							methods: [HttpMethod.ANY],
@@ -168,69 +185,66 @@ export class BaseLambdaApiStack extends Stack {
 			});
 		}
 
-		if (
-			props?.stackOptions?.triggersOptions?.eventBridge &&
-			Object.keys(props?.stackOptions?.triggersOptions?.eventBridge).length
-		) {
+		if (props?.stackOptions?.triggers?.apiGatewayWebSocket?.isEnabled) {
+			new BaseApiGatewayWebSocketConstruct(this, 'websocket', {
+				enableDebug: props?.stackOptions?.enableDebug,
+				options: {
+					targetFunction: lambdaFunction
+				}
+			})
+		}
+
+		if (props?.stackOptions?.triggers?.eventBridge?.isEnabled) {
 			new BaseEventBridgeConstruct(this, 'eventBridge', {
 				enableDebug: props?.stackOptions?.enableDebug,
 				options: {
 					targetFunctions: [lambdaFunction],
 					eventBridgeOptions: {
-						...(props?.stackOptions?.triggersOptions?.eventBridge || {}),
+						...(props?.stackOptions?.triggers?.eventBridge?.options || {}),
 						ruleName:
-							props?.stackOptions?.triggersOptions?.eventBridge?.ruleName ||
+							props?.stackOptions?.triggers?.eventBridge?.options?.ruleName ||
 							props.stackName,
 					},
 				},
 			});
 		}
 
-		if (
-			props?.stackOptions?.triggersOptions?.sns &&
-			Object.keys(props?.stackOptions?.triggersOptions?.sns).length
-		) {
+		if (props?.stackOptions?.triggers?.sns?.isEnabled) {
 			new BaseSnsConstruct(this, 'sns', {
 				enableDebug: props?.stackOptions?.enableDebug,
 				options: {
 					targetFunctions: [lambdaFunction],
 					topicOptions: {
-						...(props?.stackOptions?.triggersOptions?.sns || {}),
+						...(props?.stackOptions?.triggers?.sns.options || {}),
 						topicName:
-							props?.stackOptions?.triggersOptions?.sns?.topicName ||
+							props?.stackOptions?.triggers?.sns?.options?.topicName ||
 							props.stackName,
 					},
 				},
 			});
 		}
 
-		if (
-			props?.stackOptions?.triggersOptions?.sqs &&
-			Object.keys(props?.stackOptions?.triggersOptions?.sqs).length
-		) {
+		if (props?.stackOptions?.triggers?.sqs?.isEnabled) {
 			new BaseSqsConstruct(this, 'sqs', {
 				enableDebug: props?.stackOptions?.enableDebug,
 				targetFunctions: [lambdaFunction],
 				options: {
 					eventSourceMappingOptions: {},
 					queueOptions: {
-						...(props?.stackOptions?.triggersOptions?.sqs || {}),
+						...(props?.stackOptions?.triggers?.sqs?.options || {}),
 						queueName:
-							props?.stackOptions?.triggersOptions?.sqs?.queueName ||
+							props?.stackOptions?.triggers?.sqs?.options?.queueName ||
 							props.stackName,
 					},
 				},
 			});
 		}
 
-		if (
-			props?.stackOptions?.triggersOptions?.s3 &&
-			Object.keys(props?.stackOptions?.triggersOptions?.s3).length
-		) {
+		if (props?.stackOptions?.triggers?.s3?.isEnabled) {
 			const { bucket, existingBucket } = new BaseS3Construct(this, 's3', {
 				enableDebug: props?.stackOptions?.enableDebug,
 				options: {
-					...(props?.stackOptions?.triggersOptions?.s3 || {}),
+					...(props?.stackOptions?.triggers?.s3.options || {}),
 				},
 			});
 
@@ -247,14 +261,11 @@ export class BaseLambdaApiStack extends Stack {
 			});
 		}
 
-		if (
-			props?.stackOptions?.triggersOptions?.dynamodb &&
-			Object.keys(props?.stackOptions?.triggersOptions?.dynamodb).length
-		) {
+		if (props?.stackOptions?.triggers?.dynamodb?.isEnabled) {
 			new BaseDynamoDBConstruct(this, 'dynamodb', {
 				enableDebug: props?.stackOptions?.enableDebug,
 				options: {
-					...(props?.stackOptions?.triggersOptions?.dynamodb || {}),
+					...(props?.stackOptions?.triggers?.dynamodb?.options || {}),
 				},
 			});
 		}

@@ -22,30 +22,29 @@ import { IBaseCdkConstructProps } from '../../types';
  */
 interface IApiGatewayWebsocketConstructProps extends Omit<
 	IBaseCdkConstructProps<{
+		readonly targetFunction: Function;
+
 		/** WebSocket API configuration options */
-		readonly webSocketApiOptions: WebSocketApiProps;
+		readonly webSocketApiOptions?: WebSocketApiProps;
 
 		/** WebSocket stage configuration options */
-		readonly webSocketStageOptions: WebSocketStageProps;
+		readonly webSocketStageOptions?: WebSocketStageProps;
+
+		readonly routes?: {
+			/**
+			 * Route path for the WebSocket API
+			 * - Custom route paths (e.g., "notifications")
+			 */
+			path: string;
+			/**
+			 * Optional route configuration for the WebSocket API
+			 */
+			options?: Partial<WebSocketRouteOptions>;
+		}[];
+
 	}>,
-	'appName' | 'stage' | 'stackName'
-> {
-
-	readonly handlerFunctions: Function;
-
-	readonly routes: {
-		/**
-		 * Route path for the WebSocket API
-		 * - Custom route paths (e.g., "notifications")
-		 */
-		path: string;
-		/**
-		 * Optional route configuration for the WebSocket API
-		 */
-		options?: Partial<WebSocketRouteOptions>;
-	}[];
-
-}
+	'appName' | 'stage'
+> { }
 
 /**
  * CDK construct for WebSocket API Gateway
@@ -73,16 +72,17 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 		super(scope, id);
 
 		this.socketApi = new WebSocketApi(this, 'Default', {
-			...props.options.webSocketApiOptions,
+			...props.options?.webSocketApiOptions || {},
+			apiName: props.options?.webSocketApiOptions?.apiName || `${props.stackName}-ws`,
 
 			/**
 			 * Route for connection establishment ($connect)
 			 */
 			connectRouteOptions: {
-				...props.options.webSocketApiOptions.connectRouteOptions,
-				integration: new WebSocketLambdaIntegration(
+				...props.options.webSocketApiOptions?.connectRouteOptions || {},
+				integration: props.options.webSocketApiOptions?.connectRouteOptions?.integration || new WebSocketLambdaIntegration(
 					'connectIntegration',
-					props.handlerFunctions
+					props.options?.targetFunction
 				)
 			},
 
@@ -90,21 +90,20 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 			 * Route for disconnection events ($disconnect)
 			 */
 			disconnectRouteOptions: {
-				...props.options.webSocketApiOptions.disconnectRouteOptions,
-				integration: new WebSocketLambdaIntegration(
+				...props.options.webSocketApiOptions?.disconnectRouteOptions || {},
+				integration: props.options.webSocketApiOptions?.connectRouteOptions?.integration || new WebSocketLambdaIntegration(
 					'disconnectIntegration',
-					props.handlerFunctions,
-				),
+					props.options?.targetFunction),
 			},
 
 			/**
 			 * Default route for unmatched messages ($default)
 			 */
 			defaultRouteOptions: {
-				...props.options.webSocketApiOptions.connectRouteOptions,
-				integration: new WebSocketLambdaIntegration(
+				...props.options.webSocketApiOptions?.connectRouteOptions || {},
+				integration: props.options.webSocketApiOptions?.connectRouteOptions?.integration || new WebSocketLambdaIntegration(
 					'defaultIntegration',
-					props.handlerFunctions,
+					props.options?.targetFunction
 				),
 			},
 		});
@@ -112,11 +111,11 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 		/**
 		 * Custom message route (e.g. "notifications")
 		 */
-		props?.routes.forEach((route) => {
+		props?.options?.routes.forEach((route) => {
 			this.socketApi.addRoute(route.path, {
 				...route.options || {},
 				integration: route?.options?.integration || new WebSocketLambdaIntegration(
-					'routesIntegration', props.handlerFunctions
+					`${route.path}RouteIntegration`, props.options?.targetFunction
 				),
 			});
 		});
@@ -126,7 +125,7 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 		 * Auto-deploy ensures changes are immediately available
 		 */
 		const webSocketStage = new WebSocketStage(this, `${id}Stage`, {
-			...props.options?.webSocketStageOptions,
+			...props.options?.webSocketStageOptions || {} as WebSocketStageProps,
 			webSocketApi: this.socketApi,
 			autoDeploy: true,
 		});
