@@ -30,40 +30,21 @@ interface IApiGatewayWebsocketConstructProps extends Omit<
 	}>,
 	'appName' | 'stage' | 'stackName'
 > {
-	/**
-	 * Lambda handlers mapped to WebSocket lifecycle routes
-	 *
-	 * Includes:
-	 * - $connect
-	 * - $disconnect
-	 * - $default
-	 * - custom message route
-	 */
-	readonly handlers: {
-		/** Handler for connection establishment ($connect) */
-		readonly connect: {
-			option: WebSocketRouteOptions;
-			function: Function;
-		};
 
-		/** Handler for unmatched routes ($default) */
-		readonly default: {
-			option: WebSocketRouteOptions;
-			function: Function;
-		};
+	readonly handlerFunctions: Function;
 
-		/** Handler for custom message route (e.g. 'notifications') */
-		readonly message: {
-			option: WebSocketRouteOptions;
-			function: Function;
-		};
+	readonly routes: {
+		/**
+		 * Route path for the WebSocket API
+		 * - Custom route paths (e.g., "notifications")
+		 */
+		path: string;
+		/**
+		 * Optional route configuration for the WebSocket API
+		 */
+		options?: Partial<WebSocketRouteOptions>;
+	}[];
 
-		/** Handler for disconnection events ($disconnect) */
-		readonly disconnect: {
-			option: WebSocketRouteOptions;
-			function: Function;
-		};
-	};
 }
 
 /**
@@ -98,21 +79,21 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 			 * Route for connection establishment ($connect)
 			 */
 			connectRouteOptions: {
-				...props.handlers.connect?.option,
+				...props.options.webSocketApiOptions.connectRouteOptions,
 				integration: new WebSocketLambdaIntegration(
 					'connectIntegration',
-					props.handlers.connect.function,
-				),
+					props.handlerFunctions
+				)
 			},
 
 			/**
 			 * Route for disconnection events ($disconnect)
 			 */
 			disconnectRouteOptions: {
-				...props.handlers.disconnect?.option,
+				...props.options.webSocketApiOptions.disconnectRouteOptions,
 				integration: new WebSocketLambdaIntegration(
 					'disconnectIntegration',
-					props.handlers.disconnect.function,
+					props.handlerFunctions,
 				),
 			},
 
@@ -120,10 +101,10 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 			 * Default route for unmatched messages ($default)
 			 */
 			defaultRouteOptions: {
-				...props.handlers.default?.option,
+				...props.options.webSocketApiOptions.connectRouteOptions,
 				integration: new WebSocketLambdaIntegration(
 					'defaultIntegration',
-					props.handlers.default.function,
+					props.handlerFunctions,
 				),
 			},
 		});
@@ -131,14 +112,13 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 		/**
 		 * Custom message route (e.g. "notifications")
 		 */
-		this.socketApi.addRoute('notifications', {
-			...props.handlers.message?.option,
-
-			/** Lambda integration for message handling */
-			integration: new WebSocketLambdaIntegration(
-				'routes',
-				props.handlers.message.function,
-			),
+		props?.routes.forEach((route) => {
+			this.socketApi.addRoute(route.path, {
+				...route.options || {},
+				integration: route?.options?.integration || new WebSocketLambdaIntegration(
+					'routesIntegration', props.handlerFunctions
+				),
+			});
 		});
 
 		/**
