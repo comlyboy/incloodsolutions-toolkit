@@ -145,7 +145,7 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 		 * WebSocket stage deployment
 		 * Auto-deploy ensures changes are immediately available
 		 */
-		const webSocketStage = new WebSocketStage(this, `${id}_stage`, {
+		const webSocketStage = new WebSocketStage(this, `${id}Stage`, {
 			...props.options?.webSocketStageOptions,
 			webSocketApi: this.socketApi,
 			autoDeploy: true,
