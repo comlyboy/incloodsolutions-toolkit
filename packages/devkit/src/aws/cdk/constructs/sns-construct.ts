@@ -81,12 +81,6 @@ export class BaseSnsConstruct extends Construct {
 			`Created SNS topic ${topicOptions?.topicName ?? id}`,
 			{ fifo: topicOptions?.fifo ?? false },
 		);
-		debugLog(
-			props?.enableDebug,
-			BaseSnsConstruct.name,
-			`Created SNS topic ${topicOptions?.topicName ?? id}`,
-			{ fifo: topicOptions?.fifo ?? false },
-		);
 
 		/**
 		 * Attach Lambda subscriptions to the topic
