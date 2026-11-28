@@ -99,7 +99,7 @@ export class BaseS3Construct extends Construct {
 		 * CloudFormation output exposing the S3 bucket ARN
 		 */
 		new CfnOutput(this, 'S3BucketArn', {
-			value: this.bucket.bucketArn,
+			value: (this.bucket || this.existingBucket).bucketArn,
 		});
 	}
 }

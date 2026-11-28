@@ -118,8 +118,8 @@ Ready-made `Stack` subclasses that wire a few constructs together. Props are bas
 
 | Stack | Source file | Wires together |
 | ----- | ----------- | --------------- |
-| `BaseLambdaApiStack` | `lambda-api-stack.ts` | `BaseLambdaConstruct` plus optional triggers: HTTP API (`BaseApiGatewayV2Construct`, with a `/{proxy+}` catch-all route), EventBridge rule, SNS topic, SQS queue, S3 bucket, DynamoDB table. Imported layers via `lambdaOptions.extraLayers`; extra IAM statements via `policies`. |
-| `BaseLambdaLayerStack` | `lambda-layer-stack.ts` | A standalone `BaseLambdaLayerConstruct` — publishes a Lambda layer on its own, with a dedicated asset bucket (`DefaultStackSynthesizer({ bucketPrefix: 'layer/' })`) so other stacks can import it by ARN. |
+| `BaseLambdaApiStack` | `lambda-api-stack.ts` | `BaseLambdaConstruct` plus optional `triggers`, each enabled with `isEnabled: true`: HTTP API (`apiGatewayV2`, with a `/{proxy+}` catch-all route), WebSocket API (`apiGatewayWebSocket`, stage named after `stage`), EventBridge rule, SNS topic, SQS queue, S3 bucket (new or existing; `events` and `filters` invoke the function) and DynamoDB table (new or existing; grants access, sets `DYNAMODB_TABLE_NAME`, a stream invokes the function). `security.vpc` puts the function in a new VPC. Imported layers via `lambdaOptions.extraLayers`; extra IAM statements via `policies`. `stackName` is required. |
+| `BaseLambdaLayerStack` | `lambda-layer-stack.ts` | A standalone `BaseLambdaLayerConstruct` — publishes a Lambda layer on its own, with a dedicated asset bucket (`DefaultStackSynthesizer({ bucketPrefix: 'layers/<ISO date>/' })`) so other stacks can import it by ARN. |
 
 ```typescript
 import { App } from 'aws-cdk-lib';
@@ -127,7 +127,11 @@ import { BaseLambdaApiStack } from '@incloodsolutions/devkit/aws-cdk/stacks/lamb
 
 const app = new App();
 new BaseLambdaApiStack(app, 'OrdersApi', {
-  stackOptions: { stage: 'production' },
+  stackName: 'orders-api',
+  stackOptions: {
+    stage: 'production',
+    triggers: { apiGatewayV2: { isEnabled: true } },
+  },
 });
 ```
 

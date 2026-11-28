@@ -225,11 +225,7 @@ export class BaseDynamoDBConstruct extends Construct implements IBaseConstruct {
 		 * Resolves to either created or imported table
 		 */
 		new CfnOutput(this, 'DynamoDbArn', {
-			value:
-				props.options?.fromExistingTableName ||
-				props.options?.fromExistingTableArn
-					? this.existingTable.tableArn
-					: this.table.tableArn,
+			value: (this.table || this.existingTable).tableArn,
 		});
 	}
 }

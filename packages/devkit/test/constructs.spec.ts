@@ -17,6 +17,7 @@ import { join } from 'node:path';
 
 import { App, Duration, Stack } from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
+import { WebSocketLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { HttpOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 import { AttributeType } from 'aws-cdk-lib/aws-dynamodb';
 import { Schedule } from 'aws-cdk-lib/aws-events';
@@ -222,6 +223,16 @@ describe('BaseS3Construct', () => {
 		expect(c.bucket).toBeDefined();
 		Template.fromStack(s).resourceCountIs('AWS::S3::Bucket', 1);
 	});
+
+	it('imports an existing bucket by name without creating one or throwing', () => {
+		const s = stack();
+		const c = new BaseS3Construct(s, 'Bucket', {
+			options: { fromExistingBucketName: 'my-existing-bucket' },
+		});
+		expect(c.bucket).toBeUndefined();
+		expect(c.existingBucket.bucketName).toBe('my-existing-bucket');
+		Template.fromStack(s).resourceCountIs('AWS::S3::Bucket', 0);
+	});
 });
 
 describe('BaseCloudwatchLogGroupConstruct', () => {
@@ -267,6 +278,27 @@ describe('BaseDynamoDBConstruct', () => {
 		expect(c.table).toBeDefined();
 		Template.fromStack(s).resourceCountIs('AWS::DynamoDB::Table', 1);
 	});
+
+	it.each([
+		['name', { fromExistingTableName: 'existing' }],
+		[
+			'attributes',
+			{
+				fromExistingTableAttributes: {
+					tableName: 'existing',
+				},
+			},
+		],
+	])(
+		'imports an existing table by %s without creating one',
+		(_label, options) => {
+			const s = stack();
+			const c = new BaseDynamoDBConstruct(s, 'Table', { options });
+			expect(c.table).toBeNull();
+			expect(c.existingTable.tableName).toBe('existing');
+			Template.fromStack(s).resourceCountIs('AWS::DynamoDB::Table', 0);
+		},
+	);
 });
 
 describe('BaseVpcConstruct', () => {
@@ -274,6 +306,12 @@ describe('BaseVpcConstruct', () => {
 		const s = stack();
 		const c = new BaseVpcConstruct(s, 'Vpc', { options: { vpcOptions: {} } });
 		expect(c.vpc).toBeDefined();
+		Template.fromStack(s).resourceCountIs('AWS::EC2::VPC', 1);
+	});
+
+	it('creates a VPC with defaults when no options are given', () => {
+		const s = stack();
+		new BaseVpcConstruct(s, 'Vpc', {});
 		Template.fromStack(s).resourceCountIs('AWS::EC2::VPC', 1);
 	});
 });
@@ -477,28 +515,108 @@ describe('BaseApiGatewayV2Construct', () => {
 });
 
 describe('BaseApiGatewayWebSocketConstruct', () => {
-	it('creates a WebSocket API and stage', () => {
+	function integrationsByRoute(template: Template) {
+		const integrations = template.findResources(
+			'AWS::ApiGatewayV2::Integration',
+		);
+		const routes = Object.values(
+			template.findResources('AWS::ApiGatewayV2::Route'),
+		);
+		const result: Record<string, string> = {};
+		for (const route of routes) {
+			const target = JSON.stringify(route.Properties.Target);
+			const integrationId = Object.keys(integrations).find((id) =>
+				target.includes(id),
+			);
+			result[route.Properties.RouteKey] = JSON.stringify(
+				integrations[integrationId as string].Properties.IntegrationUri,
+			);
+		}
+		return result;
+	}
+
+	it('creates a WebSocket API with lifecycle routes and a stage named after the stage prop', () => {
 		const s = stack();
-		const handler = () => ({
-			option: {},
-			function: fn(s, `f${Math.random()}`),
-		});
 		const c = new BaseApiGatewayWebSocketConstruct(s, 'Ws', {
-			options: {
-				webSocketApiOptions: {},
-				webSocketStageOptions: { stageName: 'dev', autoDeploy: true },
-			},
-			handlers: {
-				connect: handler(),
-				disconnect: handler(),
-				default: handler(),
-				message: handler(),
-			},
-		} as never);
+			stage: 'staging',
+			stackName: 'orders',
+			options: { targetFunction: fn(s) },
+		});
 		expect(c.socketApi).toBeDefined();
 		const t = Template.fromStack(s);
 		t.resourceCountIs('AWS::ApiGatewayV2::Api', 1);
-		t.resourceCountIs('AWS::ApiGatewayV2::Stage', 1);
+		t.hasResourceProperties('AWS::ApiGatewayV2::Api', { Name: 'orders-ws' });
+		t.hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+			StageName: 'staging',
+			AutoDeploy: true,
+		});
+		expect(Object.keys(integrationsByRoute(t)).sort()).toEqual([
+			'$connect',
+			'$default',
+			'$disconnect',
+		]);
+	});
+
+	it("falls back to the stage name 'default' and works without routes", () => {
+		const s = stack();
+		new BaseApiGatewayWebSocketConstruct(s, 'Ws', {
+			options: { targetFunction: fn(s) },
+		});
+		Template.fromStack(s).hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+			StageName: 'default',
+		});
+	});
+
+	it('lets webSocketStageOptions override the stage name and autoDeploy', () => {
+		const s = stack();
+		new BaseApiGatewayWebSocketConstruct(s, 'Ws', {
+			stage: 'staging',
+			options: {
+				targetFunction: fn(s),
+				webSocketStageOptions: { stageName: 'live', autoDeploy: false },
+			} as never,
+		});
+		Template.fromStack(s).hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+			StageName: 'live',
+			AutoDeploy: false,
+		});
+	});
+
+	it('uses each route option set for its own route (connect, disconnect, default)', () => {
+		const s = stack();
+		const defaultHandler = fn(s, 'DefaultHandler');
+		const connectHandler = fn(s, 'ConnectHandler');
+		const disconnectHandler = fn(s, 'DisconnectHandler');
+		new BaseApiGatewayWebSocketConstruct(s, 'Ws', {
+			options: {
+				targetFunction: defaultHandler,
+				webSocketApiOptions: {
+					connectRouteOptions: {
+						integration: new WebSocketLambdaIntegration('c', connectHandler),
+					},
+					disconnectRouteOptions: {
+						integration: new WebSocketLambdaIntegration('d', disconnectHandler),
+					},
+				},
+			},
+		});
+		const byRoute = integrationsByRoute(Template.fromStack(s));
+		expect(byRoute.$connect).toContain('ConnectHandler');
+		expect(byRoute.$disconnect).toContain('DisconnectHandler');
+		expect(byRoute.$default).toContain('DefaultHandler');
+	});
+
+	it('adds custom routes', () => {
+		const s = stack();
+		new BaseApiGatewayWebSocketConstruct(s, 'Ws', {
+			options: {
+				targetFunction: fn(s),
+				routes: [{ path: 'notifications' }],
+			},
+		});
+		Template.fromStack(s).hasResourceProperties('AWS::ApiGatewayV2::Route', {
+			RouteKey: 'notifications',
+		});
 	});
 });
 

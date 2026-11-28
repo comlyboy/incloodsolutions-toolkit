@@ -41,9 +41,8 @@ interface IApiGatewayWebsocketConstructProps extends Omit<
 			 */
 			options?: Partial<WebSocketRouteOptions>;
 		}[];
-
 	}>,
-	'appName' | 'stage'
+	'appName'
 > { }
 
 /**
@@ -52,7 +51,7 @@ interface IApiGatewayWebsocketConstructProps extends Omit<
  * Responsibilities:
  * - Creates a WebSocket API with lifecycle route integrations
  * - Registers a custom message route
- * - Deploys a stage with auto-deploy enabled
+ * - Deploys a stage with auto-deploy enabled (`stageName` defaults to `stage`, then `'default'`)
  * - Exposes WebSocket endpoint URL as a CloudFormation output
  */
 export class BaseApiGatewayWebSocketConstruct extends Construct {
@@ -72,8 +71,9 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 		super(scope, id);
 
 		this.socketApi = new WebSocketApi(this, 'Default', {
-			...props.options?.webSocketApiOptions || {},
-			apiName: props.options?.webSocketApiOptions?.apiName || `${props.stackName}-ws`,
+			...(props.options?.webSocketApiOptions || {}),
+			apiName:
+				props.options?.webSocketApiOptions?.apiName || `${props.stackName}-ws`,
 
 			/** Default WebSocket description if not provided */
 			description:
@@ -84,44 +84,57 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 			 * Route for connection establishment ($connect)
 			 */
 			connectRouteOptions: {
-				...props.options?.webSocketApiOptions?.connectRouteOptions || {},
-				integration: props.options?.webSocketApiOptions?.connectRouteOptions?.integration || new WebSocketLambdaIntegration(
-					'connectIntegration',
-					props.options?.targetFunction
-				)
+				...(props.options?.webSocketApiOptions?.connectRouteOptions || {}),
+				integration:
+					props.options?.webSocketApiOptions?.connectRouteOptions
+						?.integration ||
+					new WebSocketLambdaIntegration(
+						'connectIntegration',
+						props.options?.targetFunction,
+					),
 			},
 
 			/**
 			 * Route for disconnection events ($disconnect)
 			 */
 			disconnectRouteOptions: {
-				...props.options?.webSocketApiOptions?.disconnectRouteOptions || {},
-				integration: props.options?.webSocketApiOptions?.connectRouteOptions?.integration || new WebSocketLambdaIntegration(
-					'disconnectIntegration',
-					props.options?.targetFunction),
+				...(props.options?.webSocketApiOptions?.disconnectRouteOptions || {}),
+				integration:
+					props.options?.webSocketApiOptions?.disconnectRouteOptions
+						?.integration ||
+					new WebSocketLambdaIntegration(
+						'disconnectIntegration',
+						props.options?.targetFunction,
+					),
 			},
 
 			/**
 			 * Default route for unmatched messages ($default)
 			 */
 			defaultRouteOptions: {
-				...props.options?.webSocketApiOptions?.connectRouteOptions || {},
-				integration: props.options?.webSocketApiOptions?.connectRouteOptions?.integration || new WebSocketLambdaIntegration(
-					'defaultIntegration',
-					props.options?.targetFunction
-				),
+				...(props.options?.webSocketApiOptions?.defaultRouteOptions || {}),
+				integration:
+					props.options?.webSocketApiOptions?.defaultRouteOptions
+						?.integration ||
+					new WebSocketLambdaIntegration(
+						'defaultIntegration',
+						props.options?.targetFunction,
+					),
 			},
 		});
 
 		/**
 		 * Custom message route (e.g. "notifications")
 		 */
-		props?.options?.routes.forEach((route) => {
+		(props?.options?.routes || []).forEach((route) => {
 			this.socketApi.addRoute(route.path, {
-				...route.options || {},
-				integration: route?.options?.integration || new WebSocketLambdaIntegration(
-					`${route.path}RouteIntegration`, props.options?.targetFunction
-				),
+				...(route.options || {}),
+				integration:
+					route?.options?.integration ||
+					new WebSocketLambdaIntegration(
+						`${route.path}RouteIntegration`,
+						props.options?.targetFunction,
+					),
 			});
 		});
 
@@ -130,9 +143,11 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 		 * Auto-deploy ensures changes are immediately available
 		 */
 		const webSocketStage = new WebSocketStage(this, `${id}Stage`, {
-			...props.options?.webSocketStageOptions || {} as WebSocketStageProps,
-			webSocketApi: this.socketApi,
-			autoDeploy: true,
+			/** Stage name falls back to the deployment stage, then 'default' */
+			stageName: props.stage || 'default',
+			autoDeploy: props.options?.webSocketStageOptions?.autoDeploy || true,
+			...(props.options?.webSocketStageOptions || {}),
+			webSocketApi: this.socketApi
 		});
 
 		/**

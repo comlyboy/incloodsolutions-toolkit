@@ -11,7 +11,7 @@ import { BaseLambdaLayerConstruct } from '../constructs';
  * (see `extraLayers` on {@link BaseLambdaApiStack}).
  *
  * Wraps {@link BaseLambdaLayerConstruct}. The region defaults to `us-east-1` and the account to
- * `CDK_DEFAULT_ACCOUNT`. Assets go to a dedicated `layers/<deploymentId>/` prefix (the id is `generateDateInNumber()`), one folder per deployment, unless a `synthesizer` is passed.
+ * `CDK_DEFAULT_ACCOUNT`. Assets go to a dedicated `layers/<ISO date>/` prefix unless a `synthesizer` is passed.
  */
 export class BaseLambdaLayerStack extends Stack {
 	/**

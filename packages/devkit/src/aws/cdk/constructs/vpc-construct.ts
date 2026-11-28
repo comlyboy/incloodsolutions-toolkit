@@ -12,10 +12,10 @@ import { IBaseCdkConstructProps } from '../../types';
 interface IVpcConstructProps extends Omit<
 	IBaseCdkConstructProps<{
 		/** VPC configuration options */
-		readonly vpcOptions: VpcProps;
+		readonly vpcOptions?: VpcProps;
 	}>,
 	'appName' | 'stage' | 'stackName'
-> { }
+> {}
 
 /**
  * CDK construct for Virtual Private Cloud (VPC)
@@ -37,7 +37,7 @@ export class BaseVpcConstruct extends Construct {
 		super(scope, id);
 
 		this.vpc = new Vpc(this, 'Default', {
-			...props.options.vpcOptions || {},
+			...(props.options?.vpcOptions || {}),
 		});
 
 		/**

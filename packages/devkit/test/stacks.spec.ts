@@ -6,9 +6,11 @@
 import { join } from 'node:path';
 
 import { App } from 'aws-cdk-lib';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
+import { AttributeType, StreamViewType } from 'aws-cdk-lib/aws-dynamodb';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Code } from 'aws-cdk-lib/aws-lambda';
+import { EventType } from 'aws-cdk-lib/aws-s3';
 import { describe, expect, it } from 'vitest';
 
 import { BaseLambdaApiStack, BaseLambdaLayerStack } from '../src/index';
@@ -60,9 +62,11 @@ describe('BaseLambdaApiStack', () => {
 		);
 	});
 
-	it('adds an HTTP API with a catch-all route when triggersOptions.apiGateway is set', () => {
+	it('adds an HTTP API with a catch-all route when triggers.apiGatewayV2 is enabled', () => {
 		const template = apiStack({
-			triggersOptions: { apiGateway: { options: { apiName: 'orders' } } },
+			triggers: {
+				apiGatewayV2: { isEnabled: true, httpProps: { apiName: 'orders' } },
+			},
 		});
 		template.resourceCountIs('AWS::ApiGatewayV2::Api', 1);
 		template.hasResourceProperties('AWS::ApiGatewayV2::Route', {
@@ -70,18 +74,181 @@ describe('BaseLambdaApiStack', () => {
 		});
 	});
 
-	it('adds an SNS topic and an SQS queue named after the stack when those triggers are set', () => {
+	it('skips a trigger that is present but not enabled', () => {
 		const template = apiStack({
-			triggersOptions: {
-				sns: { displayName: 'orders' },
-				sqs: { visibilityTimeout: undefined, fifo: false },
-			},
+			triggers: { sns: { isEnabled: false }, sqs: {} },
+		});
+		template.resourceCountIs('AWS::SNS::Topic', 0);
+		template.resourceCountIs('AWS::SQS::Queue', 0);
+	});
+
+	it('adds an SNS topic and an SQS queue named after the stack when those triggers are enabled', () => {
+		const template = apiStack({
+			triggers: { sns: { isEnabled: true }, sqs: { isEnabled: true } },
 		});
 		template.hasResourceProperties('AWS::SNS::Topic', {
 			TopicName: 'orders-api',
 		});
 		template.hasResourceProperties('AWS::SQS::Queue', {
 			QueueName: 'orders-api',
+		});
+	});
+
+	it('adds a WebSocket API with a stage named after the deployment stage by default', () => {
+		const template = apiStack({
+			triggers: { apiGatewayWebSocket: { isEnabled: true } },
+		});
+		template.hasResourceProperties('AWS::ApiGatewayV2::Api', {
+			Name: 'orders-api-ws',
+			ProtocolType: 'WEBSOCKET',
+		});
+		template.hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+			StageName: 'staging',
+			AutoDeploy: true,
+		});
+		const routeKeys = Object.values(
+			template.findResources('AWS::ApiGatewayV2::Route'),
+		).map((route) => route.Properties.RouteKey);
+		expect(routeKeys.sort()).toEqual(['$connect', '$default', '$disconnect']);
+	});
+
+	it('honours a custom WebSocket stage name, autoDeploy and extra routes', () => {
+		const template = apiStack({
+			triggers: {
+				apiGatewayWebSocket: {
+					isEnabled: true,
+					webSocketStageOptions: { stageName: 'live', autoDeploy: false },
+					routes: [{ path: 'notifications' }],
+				},
+			},
+		});
+		template.hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+			StageName: 'live',
+			AutoDeploy: false,
+		});
+		template.hasResourceProperties('AWS::ApiGatewayV2::Route', {
+			RouteKey: 'notifications',
+		});
+	});
+
+	it('creates an S3 bucket the function can use, and invokes it on object created', () => {
+		const template = apiStack({
+			triggers: { s3: { isEnabled: true } },
+		});
+		template.resourceCountIs('AWS::S3::Bucket', 1);
+		template.hasResourceProperties('Custom::S3BucketNotifications', {
+			NotificationConfiguration: {
+				LambdaFunctionConfigurations: [{ Events: ['s3:ObjectCreated:*'] }],
+			},
+		});
+		template.hasResourceProperties('AWS::Lambda::Permission', {
+			Principal: 's3.amazonaws.com',
+			SourceAccount: '123456789012',
+		});
+	});
+
+	it('supports an existing S3 bucket without creating one', () => {
+		const template = apiStack({
+			triggers: {
+				s3: {
+					isEnabled: true,
+					options: { fromExistingBucketName: 'my-existing-bucket' },
+					events: [EventType.OBJECT_REMOVED],
+					filters: [{ prefix: 'uploads/' }],
+				},
+			},
+		});
+		template.resourceCountIs('AWS::S3::Bucket', 0);
+		template.hasResourceProperties('Custom::S3BucketNotifications', {
+			NotificationConfiguration: {
+				LambdaFunctionConfigurations: [
+					{
+						Events: ['s3:ObjectRemoved:*'],
+						Filter: {
+							Key: {
+								FilterRules: [{ Name: 'prefix', Value: 'uploads/' }],
+							},
+						},
+					},
+				],
+			},
+		});
+	});
+
+	it('creates a DynamoDB table, grants access and exposes its name to the function', () => {
+		const template = apiStack({
+			triggers: {
+				dynamodb: {
+					isEnabled: true,
+					options: {
+						tableOptions: {
+							partitionKey: { name: 'pk', type: AttributeType.STRING },
+						},
+					},
+				},
+			},
+		});
+		template.resourceCountIs('AWS::DynamoDB::Table', 1);
+		template.hasResourceProperties('AWS::Lambda::Function', {
+			Environment: {
+				Variables: { DYNAMODB_TABLE_NAME: Match.anyValue() },
+			},
+		});
+		template.hasResourceProperties('AWS::IAM::Policy', {
+			PolicyDocument: {
+				Statement: Match.arrayWith([
+					Match.objectLike({
+						Action: Match.arrayWith(['dynamodb:PutItem']),
+					}),
+				]),
+			},
+		});
+		template.resourceCountIs('AWS::Lambda::EventSourceMapping', 0);
+	});
+
+	it('invokes the function from the table stream when the new table has one', () => {
+		const template = apiStack({
+			triggers: {
+				dynamodb: {
+					isEnabled: true,
+					options: {
+						tableOptions: {
+							partitionKey: { name: 'pk', type: AttributeType.STRING },
+							stream: StreamViewType.NEW_AND_OLD_IMAGES,
+						},
+					},
+				},
+			},
+		});
+		template.hasResourceProperties('AWS::Lambda::EventSourceMapping', {
+			StartingPosition: 'LATEST',
+		});
+	});
+
+	it('supports an existing DynamoDB table by name', () => {
+		const template = apiStack({
+			triggers: {
+				dynamodb: {
+					isEnabled: true,
+					options: { fromExistingTableName: 'existing-table' },
+				},
+			},
+		});
+		template.resourceCountIs('AWS::DynamoDB::Table', 0);
+		template.hasResourceProperties('AWS::Lambda::Function', {
+			Environment: {
+				Variables: { DYNAMODB_TABLE_NAME: 'existing-table' },
+			},
+		});
+	});
+
+	it('places the function in a new VPC when security.vpc is enabled', () => {
+		const template = apiStack({
+			security: { vpc: { isEnabled: true, options: { maxAzs: 2 } } },
+		});
+		template.resourceCountIs('AWS::EC2::VPC', 1);
+		template.hasResourceProperties('AWS::Lambda::Function', {
+			VpcConfig: Match.objectLike({ SubnetIds: Match.anyValue() }),
 		});
 	});
 
@@ -145,6 +312,31 @@ describe('BaseLambdaApiStack', () => {
 				],
 			},
 		});
+	});
+
+	it('resolves the layer ARN account at deploy time when no account is known', () => {
+		const previous = process.env.CDK_DEFAULT_ACCOUNT;
+		delete process.env.CDK_DEFAULT_ACCOUNT;
+		try {
+			const app = new App();
+			const stack = new BaseLambdaApiStack(app, 'NoAccount', {
+				stackName: 'no-account',
+				stackOptions: {
+					stage: 'qa',
+					lambdaOptions: {
+						code: inlineCode(),
+						extraLayers: [{ name: 'shared-deps', version: 3 }],
+					},
+				},
+			} as never);
+			const serialized = JSON.stringify(
+				Template.fromStack(stack).toJSON().Resources,
+			);
+			expect(serialized).toContain('AWS::AccountId');
+			expect(serialized).not.toContain('undefined');
+		} finally {
+			if (previous !== undefined) process.env.CDK_DEFAULT_ACCOUNT = previous;
+		}
 	});
 
 	it('defaults the region to us-east-1', () => {
