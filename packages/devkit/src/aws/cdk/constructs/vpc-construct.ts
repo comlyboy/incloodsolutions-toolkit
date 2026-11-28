@@ -15,7 +15,7 @@ interface IVpcConstructProps extends Omit<
 		readonly vpcOptions: VpcProps;
 	}>,
 	'appName' | 'stage' | 'stackName'
-> {}
+> { }
 
 /**
  * CDK construct for Virtual Private Cloud (VPC)
@@ -37,7 +37,7 @@ export class BaseVpcConstruct extends Construct {
 		super(scope, id);
 
 		this.vpc = new Vpc(this, 'Default', {
-			...props.options.vpcOptions,
+			...props.options.vpcOptions || {},
 		});
 
 		/**

@@ -1,4 +1,4 @@
-import { App, DefaultStackSynthesizer, Stack } from 'aws-cdk-lib';
+import { App, Aws, DefaultStackSynthesizer, Stack } from 'aws-cdk-lib';
 import {
 	AddRoutesOptions,
 	HttpApiProps,
@@ -27,9 +27,11 @@ import {
 	BaseS3Construct,
 	BaseSnsConstruct,
 	BaseSqsConstruct,
+	BaseVpcConstruct,
 	IBucketCdkConstructProps,
 	IDynamoDbCdkConstructProps,
 } from '../constructs';
+import { IVpc, VpcProps } from 'aws-cdk-lib/aws-ec2';
 
 /**
  * A Lambda function plus the triggers and permissions it needs, in one stack.
@@ -116,14 +118,18 @@ export class BaseLambdaApiStack extends Stack {
 			};
 			security?: {
 				vpc?: {
-					isEnabled?: boolean
+					isEnabled?: boolean;
+					options?: VpcProps;
 				}
 			}
 			policies?: { principal: 'lambda'; policy: PolicyStatement }[];
-		}>,
+		}> & { readonly stackName: string; },
 	) {
+		let vpcInstance: IVpc = null;
+
 		const region = props?.env?.region || 'us-east-1';
-		const account = props?.env?.account || process.env?.CDK_DEFAULT_ACCOUNT;
+		const account = props?.env?.account || process.env?.CDK_DEFAULT_ACCOUNT || `${Aws.ACCOUNT_ID}`;
+		const policies = props.stackOptions.policies || [];
 
 		super(scope, id, {
 			...props,
@@ -159,6 +165,14 @@ export class BaseLambdaApiStack extends Stack {
 			);
 			return existingLayer;
 		});
+
+		if (props?.stackOptions?.security?.vpc?.isEnabled) {
+			const { vpc } = new BaseVpcConstruct(this, 'vpc', {
+				enableDebug: props?.stackOptions?.enableDebug,
+
+			});
+			vpcInstance = vpc;
+		}
 
 		const { function: lambdaFunction } = new BaseLambdaConstruct(
 			this,
@@ -214,6 +228,8 @@ export class BaseLambdaApiStack extends Stack {
 				enableDebug: props?.stackOptions?.enableDebug,
 				options: {
 					targetFunction: lambdaFunction,
+					...props?.stackOptions?.triggers?.apiGatewayWebSocket || {},
+					routes: props?.stackOptions?.triggers?.apiGatewayWebSocket.routes || []
 				}
 			})
 		}
@@ -294,10 +310,11 @@ export class BaseLambdaApiStack extends Stack {
 			});
 		}
 
-		props.stackOptions.policies?.forEach((policy) => {
+		policies.forEach((policy) => {
 			if (policy.principal === 'lambda') {
 				lambdaFunction.addToRolePolicy(policy.policy);
 			}
 		});
+
 	}
 }

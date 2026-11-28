@@ -75,12 +75,17 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 			...props.options?.webSocketApiOptions || {},
 			apiName: props.options?.webSocketApiOptions?.apiName || `${props.stackName}-ws`,
 
+			/** Default WebSocket description if not provided */
+			description:
+				props?.options?.webSocketApiOptions?.description ||
+				'This is an WebSocket API using CDK',
+
 			/**
 			 * Route for connection establishment ($connect)
 			 */
 			connectRouteOptions: {
-				...props.options.webSocketApiOptions?.connectRouteOptions || {},
-				integration: props.options.webSocketApiOptions?.connectRouteOptions?.integration || new WebSocketLambdaIntegration(
+				...props.options?.webSocketApiOptions?.connectRouteOptions || {},
+				integration: props.options?.webSocketApiOptions?.connectRouteOptions?.integration || new WebSocketLambdaIntegration(
 					'connectIntegration',
 					props.options?.targetFunction
 				)
@@ -90,8 +95,8 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 			 * Route for disconnection events ($disconnect)
 			 */
 			disconnectRouteOptions: {
-				...props.options.webSocketApiOptions?.disconnectRouteOptions || {},
-				integration: props.options.webSocketApiOptions?.connectRouteOptions?.integration || new WebSocketLambdaIntegration(
+				...props.options?.webSocketApiOptions?.disconnectRouteOptions || {},
+				integration: props.options?.webSocketApiOptions?.connectRouteOptions?.integration || new WebSocketLambdaIntegration(
 					'disconnectIntegration',
 					props.options?.targetFunction),
 			},
@@ -100,8 +105,8 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 			 * Default route for unmatched messages ($default)
 			 */
 			defaultRouteOptions: {
-				...props.options.webSocketApiOptions?.connectRouteOptions || {},
-				integration: props.options.webSocketApiOptions?.connectRouteOptions?.integration || new WebSocketLambdaIntegration(
+				...props.options?.webSocketApiOptions?.connectRouteOptions || {},
+				integration: props.options?.webSocketApiOptions?.connectRouteOptions?.integration || new WebSocketLambdaIntegration(
 					'defaultIntegration',
 					props.options?.targetFunction
 				),
