@@ -108,6 +108,32 @@ describe('BaseLambdaApiStack', () => {
 		});
 	});
 
+	it('lets the function consume the SQS queue and applies eventSourceMappingOptions', () => {
+		const template = apiStack({
+			triggers: {
+				sqs: { isEnabled: true, eventSourceMappingOptions: { batchSize: 5 } },
+			},
+		});
+		template.hasResourceProperties('AWS::Lambda::EventSourceMapping', {
+			BatchSize: 5,
+		});
+		template.hasResourceProperties('AWS::IAM::Policy', {
+			PolicyDocument: {
+				Statement: Match.arrayWith([
+					Match.objectLike({
+						Action: [
+							'sqs:ReceiveMessage',
+							'sqs:ChangeMessageVisibility',
+							'sqs:GetQueueUrl',
+							'sqs:DeleteMessage',
+							'sqs:GetQueueAttributes',
+						],
+					}),
+				]),
+			},
+		});
+	});
+
 	it('adds a WebSocket API with a stage named after the deployment stage by default', () => {
 		const template = apiStack({
 			triggers: { apiGatewayWebSocket: { isEnabled: true } },

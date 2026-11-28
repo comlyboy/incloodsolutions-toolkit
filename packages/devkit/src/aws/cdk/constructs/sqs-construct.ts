@@ -47,7 +47,8 @@ interface ISqsConstructProps extends Omit<
  *
  * Responsibilities:
  * - Creates an SQS queue with configurable options
- * - Attaches one or more Lambda consumers via event source mappings
+ * - Attaches one or more Lambda consumers via event source mappings and grants them permission
+ *   to consume messages
  * - Applies default retry behaviour
  * - Exposes the queue ARN as a CloudFormation output
  */
@@ -79,6 +80,9 @@ export class BaseSqsConstruct extends Construct {
 		 */
 		if (props?.targetFunctions?.length) {
 			props.targetFunctions.forEach((targetFunction, index) => {
+				/** Lets the function read, delete and inspect messages, which the mapping needs */
+				this.queue.grantConsumeMessages(targetFunction);
+
 				new EventSourceMapping(this, `${id}-eventSourceMap${index + 1}`, {
 					...props?.options?.eventSourceMappingOptions,
 

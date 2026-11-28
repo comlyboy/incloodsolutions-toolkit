@@ -43,7 +43,7 @@ interface IApiGatewayWebsocketConstructProps extends Omit<
 		}[];
 	}>,
 	'appName'
-> { }
+> {}
 
 /**
  * CDK construct for WebSocket API Gateway
@@ -147,7 +147,7 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 			stageName: props.stage || 'default',
 			autoDeploy: props.options?.webSocketStageOptions?.autoDeploy || true,
 			...(props.options?.webSocketStageOptions || {}),
-			webSocketApi: this.socketApi
+			webSocketApi: this.socketApi,
 		});
 
 		/**

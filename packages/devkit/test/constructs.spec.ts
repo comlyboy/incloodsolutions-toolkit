@@ -335,6 +335,20 @@ describe('BaseSqsConstruct', () => {
 		} as never);
 		Template.fromStack(s).resourceCountIs('AWS::Lambda::EventSourceMapping', 1);
 	});
+
+	it('grants each target function permission to consume the queue', () => {
+		const s = stack();
+		new BaseSqsConstruct(s, 'Queue', {
+			options: { queueOptions: {} },
+			targetFunctions: [fn(s, 'A'), fn(s, 'B')],
+		});
+		const policies = Object.values(
+			Template.fromStack(s).findResources('AWS::IAM::Policy'),
+		);
+		expect(policies).toHaveLength(2);
+		expect(JSON.stringify(policies)).toContain('sqs:ReceiveMessage');
+		expect(JSON.stringify(policies)).toContain('sqs:DeleteMessage');
+	});
 });
 
 describe('BaseSnsConstruct', () => {

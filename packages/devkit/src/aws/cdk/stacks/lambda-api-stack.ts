@@ -10,7 +10,11 @@ import {
 import { IVpc, VpcProps } from 'aws-cdk-lib/aws-ec2';
 import { RuleProps } from 'aws-cdk-lib/aws-events';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
-import { FunctionProps, StartingPosition } from 'aws-cdk-lib/aws-lambda';
+import {
+	EventSourceMappingProps,
+	FunctionProps,
+	StartingPosition,
+} from 'aws-cdk-lib/aws-lambda';
 import {
 	DynamoEventSource,
 	DynamoEventSourceProps,
@@ -50,8 +54,11 @@ import {
  * - `apiGatewayWebSocket`: a WebSocket API ({@link BaseApiGatewayWebSocketConstruct}) whose
  *   `$connect`, `$disconnect`, `$default` and custom `routes` invoke the function. The stage is
  *   named after `stackOptions.stage` unless `webSocketStageOptions.stageName` is set.
- * - `eventBridge`, `sns`, `sqs`: a rule, topic or queue that invokes the function. Each is named
- *   after `stackName` unless a name is given.
+ * - `eventBridge`, `sns`: a rule or topic that invokes the function. Each is named after
+ *   `stackName` unless a name is given.
+ * - `sqs`: a queue (named after `stackName` unless a name is given) the function consumes. The
+ *   function is granted permission to receive and delete messages, and `eventSourceMappingOptions`
+ *   tunes the mapping (`batchSize` and so on).
  * - `s3`: a new or existing bucket the function can read and write. Object events (`events`,
  *   default object created, narrowed by `filters`) invoke the function.
  * - `dynamodb`: a new or existing table the function can read and write. Its name is exposed as
@@ -118,7 +125,12 @@ export class BaseLambdaApiStack extends Stack {
 				};
 				sqs?: {
 					isEnabled?: boolean;
-					options?: QueueProps;
+					queueOptions?: QueueProps;
+					/** Event source mapping settings, such as `batchSize` or `maxConcurrency`. */
+					eventSourceMappingOptions?: Omit<
+						EventSourceMappingProps,
+						'eventSourceArn' | 'target'
+					>;
 				};
 				s3?: {
 					isEnabled?: boolean;
@@ -308,11 +320,12 @@ export class BaseLambdaApiStack extends Stack {
 				enableDebug: props?.stackOptions?.enableDebug,
 				targetFunctions: [lambdaFunction],
 				options: {
-					eventSourceMappingOptions: {},
+					eventSourceMappingOptions:
+						props?.stackOptions?.triggers?.sqs?.eventSourceMappingOptions || {},
 					queueOptions: {
-						...(props?.stackOptions?.triggers?.sqs?.options || {}),
+						...(props?.stackOptions?.triggers?.sqs?.queueOptions || {}),
 						queueName:
-							props?.stackOptions?.triggers?.sqs?.options?.queueName ||
+							props?.stackOptions?.triggers?.sqs?.queueOptions?.queueName ||
 							props.stackName,
 					},
 				},
