@@ -44,6 +44,7 @@ interface ISnsConstructProps extends Omit<
  * - Creates an SNS topic with configurable options (a FIFO topic's name gets a `.fifo` suffix
  *   when it lacks one)
  * - Subscribes one or more Lambda functions to the topic (with optional filter policy / dead-letter queue)
+ * - Grants those functions permission to publish to the topic
  * - Applies a removal policy
  * - Exposes the topic ARN as a CloudFormation output
  */
@@ -79,6 +80,9 @@ export class BaseSnsConstruct extends Construct {
 		 */
 		if (props.options?.targetFunctions?.length) {
 			props.options.targetFunctions.forEach((targetFunction) => {
+				/** Lets the function publish to the topic it is subscribed to */
+				this.topic.grantPublish(targetFunction);
+
 				this.topic.addSubscription(
 					/**
 					 * Lambda subscription target

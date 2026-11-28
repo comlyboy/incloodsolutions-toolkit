@@ -309,7 +309,7 @@ export class BaseLambdaApiStack extends Stack {
 			const topicOptions = props?.stackOptions?.triggers?.sns?.topicOptions;
 			const subscriptionOptions =
 				props?.stackOptions?.triggers?.sns?.subscriptionOptions;
-			const { topic } = new BaseSnsConstruct(this, 'sns', {
+			new BaseSnsConstruct(this, 'sns', {
 				enableDebug: props?.stackOptions?.enableDebug,
 				options: {
 					targetFunctions: [lambdaFunction],
@@ -320,9 +320,6 @@ export class BaseLambdaApiStack extends Stack {
 					},
 				},
 			});
-
-			// Lets the function publish to its own topic as well as receive from it.
-			topic.grantPublish(lambdaFunction);
 		}
 
 		if (props?.stackOptions?.triggers?.sqs?.isEnabled) {

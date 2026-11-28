@@ -365,6 +365,18 @@ describe('BaseSqsConstruct', () => {
 });
 
 describe('BaseSnsConstruct', () => {
+	it('grants each subscribed function permission to publish to the topic', () => {
+		const s = stack();
+		new BaseSnsConstruct(s, 'Topic', {
+			options: { topicOptions: {}, targetFunctions: [fn(s, 'A'), fn(s, 'B')] },
+		} as never);
+		const policies = Object.values(
+			Template.fromStack(s).findResources('AWS::IAM::Policy'),
+		);
+		expect(policies).toHaveLength(2);
+		expect(JSON.stringify(policies)).toContain('sns:Publish');
+	});
+
 	it('appends .fifo to a FIFO topic name that lacks it, and keeps one that has it', () => {
 		const s = stack();
 		new BaseSnsConstruct(s, 'A', {
