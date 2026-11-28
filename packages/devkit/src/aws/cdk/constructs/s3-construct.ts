@@ -39,7 +39,7 @@ export interface IBucketCdkConstructProps {
 interface IS3ConstructProps extends Omit<
 	IBaseCdkConstructProps<IBucketCdkConstructProps>,
 	'appName' | 'stackName'
-> {}
+> { }
 
 /**
  * CDK construct for S3 bucket
@@ -66,19 +66,19 @@ export class BaseS3Construct extends Construct {
 		if (props.options?.fromExistingBucketName) {
 			this.existingBucket = Bucket.fromBucketName(
 				this,
-				`${id}-Name`,
+				`${id}Name`,
 				props.options.fromExistingBucketName,
 			);
 		} else if (props.options?.fromExistingBucketArn) {
 			this.existingBucket = Bucket.fromBucketArn(
 				this,
-				`${id}-Arn`,
+				`${id}Arn`,
 				props.options.fromExistingBucketArn,
 			);
 		} else if (props.options?.fromExistingBucketAttribute) {
 			this.existingBucket = Bucket.fromBucketAttributes(
 				this,
-				`${id}-Attribute`,
+				`${id}Attribute`,
 				props.options.fromExistingBucketAttribute,
 			);
 		} else {
