@@ -32,6 +32,7 @@ function apiStack(
 		stackOptions: {
 			stage: 'staging',
 			lambdaOptions: { code: inlineCode() },
+			triggers: { apiGatewayV2: { isEnabled: true } },
 			...stackOptions,
 		},
 		...props,
@@ -40,12 +41,21 @@ function apiStack(
 }
 
 describe('BaseLambdaApiStack', () => {
-	it('creates just the Lambda function when no triggers, layers or policies are given', () => {
-		const template = apiStack();
+	it('rejects a stack with no enabled trigger', () => {
+		const message = /at least one trigger must be enabled/i;
+		expect(() => apiStack({ triggers: {} })).toThrow(message);
+		expect(() => apiStack({ triggers: undefined })).toThrow(message);
+		expect(() =>
+			apiStack({ triggers: { sns: { isEnabled: false }, sqs: {} } }),
+		).toThrow(message);
+	});
+
+	it('creates only the Lambda function and the one enabled trigger', () => {
+		const template = apiStack({ triggers: { sqs: { isEnabled: true } } });
 		template.resourceCountIs('AWS::Lambda::Function', 1);
+		template.resourceCountIs('AWS::SQS::Queue', 1);
 		template.resourceCountIs('AWS::ApiGatewayV2::Api', 0);
 		template.resourceCountIs('AWS::SNS::Topic', 0);
-		template.resourceCountIs('AWS::SQS::Queue', 0);
 		template.resourceCountIs('AWS::Events::Rule', 0);
 		template.resourceCountIs('AWS::S3::Bucket', 0);
 		template.resourceCountIs('AWS::DynamoDB::Table', 0);
@@ -76,7 +86,11 @@ describe('BaseLambdaApiStack', () => {
 
 	it('skips a trigger that is present but not enabled', () => {
 		const template = apiStack({
-			triggers: { sns: { isEnabled: false }, sqs: {} },
+			triggers: {
+				apiGatewayV2: { isEnabled: true },
+				sns: { isEnabled: false },
+				sqs: {},
+			},
 		});
 		template.resourceCountIs('AWS::SNS::Topic', 0);
 		template.resourceCountIs('AWS::SQS::Queue', 0);
@@ -323,6 +337,7 @@ describe('BaseLambdaApiStack', () => {
 				stackName: 'no-account',
 				stackOptions: {
 					stage: 'qa',
+					triggers: { sqs: { isEnabled: true } },
 					lambdaOptions: {
 						code: inlineCode(),
 						extraLayers: [{ name: 'shared-deps', version: 3 }],
@@ -343,7 +358,11 @@ describe('BaseLambdaApiStack', () => {
 		const app = new App();
 		const stack = new BaseLambdaApiStack(app, 'NoRegion', {
 			stackName: 'no-region',
-			stackOptions: { stage: 'qa', lambdaOptions: { code: inlineCode() } },
+			stackOptions: {
+				stage: 'qa',
+				lambdaOptions: { code: inlineCode() },
+				triggers: { sqs: { isEnabled: true } },
+			},
 		} as never);
 		expect(stack.region).toBe('us-east-1');
 	});

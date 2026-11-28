@@ -42,8 +42,9 @@ import {
 /**
  * A Lambda function plus the triggers and permissions it needs, in one stack.
  *
- * Always creates a {@link BaseLambdaConstruct}. Each entry in `stackOptions.triggers` with
- * `isEnabled: true` adds one more resource wired to that function:
+ * Always creates a {@link BaseLambdaConstruct}. At least one entry in `stackOptions.triggers` must
+ * have `isEnabled: true`, otherwise nothing could invoke the function and the stack throws. Each
+ * enabled trigger adds the resource(s) wired to that function:
  * - `apiGatewayV2`: an HTTP API ({@link BaseApiGatewayV2Construct}) with the given routes plus a
  *   catch-all `/{proxy+}` route for any method. CORS allows all origins unless set.
  * - `apiGatewayWebSocket`: a WebSocket API ({@link BaseApiGatewayWebSocketConstruct}) whose
@@ -73,7 +74,8 @@ export class BaseLambdaApiStack extends Stack {
 	 * @param id Unique stack identifier.
 	 * @param props Stack configuration: `stackName`, `env`, `tags`, `synthesizer` and
 	 *`stackOptions` (`stage`, `enableDebug`, `lambdaOptions`, `triggers`, `security`, `policies`).
-	 * @throws {CustomException} When an entry in `extraLayers` is missing its `name` or `version`.
+	 * @throws {CustomException} When no trigger is enabled, or an entry in `extraLayers` is missing its
+	 *   `name` or `version`.
 	 */
 	constructor(
 		scope: App,
@@ -85,7 +87,7 @@ export class BaseLambdaApiStack extends Stack {
 					version: number;
 				}[];
 			};
-			triggers?: {
+			triggers: {
 				apiGatewayWebSocket?: {
 					readonly isEnabled?: boolean;
 					readonly webSocketApiOptions?: WebSocketApiProps;
@@ -154,6 +156,16 @@ export class BaseLambdaApiStack extends Stack {
 			process.env?.CDK_DEFAULT_ACCOUNT ||
 			`${Aws.ACCOUNT_ID}`;
 		const policies = props?.stackOptions?.policies || [];
+
+		if (
+			!Object.values(props?.stackOptions?.triggers || {}).some(
+				(trigger) => trigger?.isEnabled,
+			)
+		) {
+			throw new CustomException(
+				'At least one trigger must be enabled in stackOptions.triggers (set isEnabled: true), otherwise nothing can invoke the function.',
+			);
+		}
 
 		super(scope, id, {
 			...props,
