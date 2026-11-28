@@ -146,6 +146,13 @@ describe('BaseLambdaApiStack', () => {
 			StageName: 'staging',
 			AutoDeploy: true,
 		});
+		template.hasResourceProperties('AWS::IAM::Policy', {
+			PolicyDocument: {
+				Statement: Match.arrayWith([
+					Match.objectLike({ Action: 'execute-api:ManageConnections' }),
+				]),
+			},
+		});
 		const routeKeys = Object.values(
 			template.findResources('AWS::ApiGatewayV2::Route'),
 		).map((route) => route.Properties.RouteKey);

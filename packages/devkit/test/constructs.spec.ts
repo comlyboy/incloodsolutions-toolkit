@@ -16,7 +16,7 @@
 import { join } from 'node:path';
 
 import { App, Duration, Stack } from 'aws-cdk-lib';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import { WebSocketLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { HttpOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 import { AttributeType } from 'aws-cdk-lib/aws-dynamodb';
@@ -618,6 +618,24 @@ describe('BaseApiGatewayWebSocketConstruct', () => {
 		expect(byRoute.$connect).toContain('ConnectHandler');
 		expect(byRoute.$disconnect).toContain('DisconnectHandler');
 		expect(byRoute.$default).toContain('DefaultHandler');
+	});
+
+	it('lets the target function manage connections (reply to clients)', () => {
+		const s = stack();
+		new BaseApiGatewayWebSocketConstruct(s, 'Ws', {
+			options: { targetFunction: fn(s) },
+		});
+		Template.fromStack(s).hasResourceProperties('AWS::IAM::Policy', {
+			PolicyDocument: {
+				Statement: [
+					{
+						Action: 'execute-api:ManageConnections',
+						Effect: 'Allow',
+						Resource: Match.anyValue(),
+					},
+				],
+			},
+		});
 	});
 
 	it('adds custom routes', () => {

@@ -51,6 +51,7 @@ interface IApiGatewayWebsocketConstructProps extends Omit<
  * Responsibilities:
  * - Creates a WebSocket API with lifecycle route integrations
  * - Registers a custom message route
+ * - Grants the target function `execute-api:ManageConnections` so it can reply to clients
  * - Deploys a stage with auto-deploy enabled (`stageName` defaults to `stage`, then `'default'`)
  * - Exposes WebSocket endpoint URL as a CloudFormation output
  */
@@ -149,6 +150,12 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 			...(props.options?.webSocketStageOptions || {}),
 			webSocketApi: this.socketApi,
 		});
+
+		/**
+		 * Lets the function push messages to, and close, connected clients
+		 * (`execute-api:ManageConnections` on the API's `@connections` resource)
+		 */
+		this.socketApi.grantManageConnections(props.options?.targetFunction);
 
 		/**
 		 * CloudFormation output exposing WebSocket endpoint URL
