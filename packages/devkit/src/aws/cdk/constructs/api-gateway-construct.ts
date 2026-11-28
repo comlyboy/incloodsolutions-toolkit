@@ -129,6 +129,12 @@ export class BaseApiGatewayConstruct
 			minCompressionSize:
 				props?.options?.gatewayOptions?.minCompressionSize || Size.bytes(1),
 		});
+		if (this.enableDebug) {
+			consoleLog({
+				context: BaseApiGatewayConstruct.name,
+				message: `Created REST API ${props?.options?.gatewayOptions?.restApiName ?? id}`,
+			});
+		}
 
 		/**
 		 * Register routes if provided
@@ -140,6 +146,12 @@ export class BaseApiGatewayConstruct
 			 * Attach routes recursively starting from API root
 			 */
 			this.addRoutes(this.api.root, props.options.routeOptions, integration);
+			if (this.enableDebug) {
+				consoleLog({
+					context: BaseApiGatewayConstruct.name,
+					message: `Integrated Lambda ${props.handlerFunction.node.id} with ${props.options.routeOptions.length} top-level route(s)`,
+				});
+			}
 		}
 
 		/**

@@ -13,6 +13,7 @@ import { detectDuplicateProperties } from '@incloodsolutions/toolkit/utility';
 
 import { IBaseCdkConstructProps } from '../../types';
 import { BaseCloudwatchLogGroupConstruct } from '../constructs/cloudwatch-construct';
+import { debugLog } from '../debug-log';
 
 /**
  * Props for BaseLambdaConstruct
@@ -142,6 +143,16 @@ export class BaseLambdaConstruct extends Construct {
 
 			environment,
 		});
+		debugLog(
+			props?.enableDebug,
+			BaseLambdaConstruct.name,
+			`Created Lambda function ${functionName}`,
+			{
+				stage: props.stage,
+				runtime: this.function.runtime.name,
+				environmentKeys: Object.keys(environment),
+			},
+		);
 
 		/**
 		 * CloudFormation output exposing the Lambda function ARN

@@ -3,6 +3,7 @@ import { LogGroup, LogGroupProps, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
 
 import { IBaseCdkConstructProps } from '../../types';
+import { debugLog } from '../debug-log';
 
 /**
  * Props for BaseCloudwatchLogGroupConstruct
@@ -59,6 +60,15 @@ export class BaseCloudwatchLogGroupConstruct extends Construct {
 			retention:
 				props?.options?.logGroupOptions?.retention || RetentionDays.ONE_WEEK,
 		});
+		debugLog(
+			props?.enableDebug,
+			BaseCloudwatchLogGroupConstruct.name,
+			`Created log group ${props?.options?.logGroupOptions?.logGroupName ?? id}`,
+			{
+				retention:
+					props?.options?.logGroupOptions?.retention || RetentionDays.ONE_WEEK,
+			},
+		);
 
 		/**
 		 * CloudFormation output exposing the Log Group ARN

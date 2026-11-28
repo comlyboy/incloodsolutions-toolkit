@@ -43,6 +43,7 @@ import {
 	IBucketCdkConstructProps,
 	IDynamoDbCdkConstructProps,
 } from '../constructs';
+import { debugLog } from '../debug-log';
 
 /**
  * A Lambda function plus the triggers and permissions it needs, in one stack.
@@ -198,6 +199,20 @@ export class BaseLambdaApiStack extends Stack {
 				}),
 		});
 
+		debugLog(
+			props?.stackOptions?.enableDebug,
+			BaseLambdaApiStack.name,
+			`Creating stack ${props.stackName} (${props.stackOptions?.stage})`,
+			{
+				region,
+				account,
+				enabledTriggers: Object.entries(props?.stackOptions?.triggers || {})
+					.filter(([, trigger]) => trigger?.isEnabled)
+					.map(([triggerName]) => triggerName),
+				vpc: Boolean(props?.stackOptions?.security?.vpc?.isEnabled),
+				policies: policies.length,
+			},
+		);
 		const extraLayers = (
 			props?.stackOptions?.lambdaOptions?.extraLayers || []
 		).map((layer, layerIndex) => {
@@ -225,6 +240,11 @@ export class BaseLambdaApiStack extends Stack {
 				options: { vpcOptions: props?.stackOptions?.security?.vpc?.options },
 			});
 			vpcInstance = vpc;
+			debugLog(
+				props?.stackOptions?.enableDebug,
+				BaseLambdaApiStack.name,
+				'Lambda will run inside the new VPC',
+			);
 		}
 
 		const { function: lambdaFunction } = new BaseLambdaConstruct(
@@ -248,6 +268,11 @@ export class BaseLambdaApiStack extends Stack {
 		);
 
 		if (props?.stackOptions?.triggers?.apiGatewayV2?.isEnabled) {
+			debugLog(
+				props?.stackOptions?.enableDebug,
+				BaseLambdaApiStack.name,
+				'Adding trigger: HTTP API (catch-all /{proxy+} route included)',
+			);
 			new BaseApiGatewayV2Construct(this, 'apiGateway', {
 				handlerFunctions: [lambdaFunction],
 				enableDebug: props?.stackOptions?.enableDebug,
@@ -277,6 +302,11 @@ export class BaseLambdaApiStack extends Stack {
 		}
 
 		if (props?.stackOptions?.triggers?.apiGatewayWebSocket?.isEnabled) {
+			debugLog(
+				props?.stackOptions?.enableDebug,
+				BaseLambdaApiStack.name,
+				'Adding trigger: WebSocket API',
+			);
 			new BaseApiGatewayWebSocketConstruct(this, 'websocket', {
 				stage: props?.stackOptions?.stage,
 				stackName: props?.stackName,
@@ -291,6 +321,11 @@ export class BaseLambdaApiStack extends Stack {
 		}
 
 		if (props?.stackOptions?.triggers?.eventBridge?.isEnabled) {
+			debugLog(
+				props?.stackOptions?.enableDebug,
+				BaseLambdaApiStack.name,
+				'Adding trigger: EventBridge rule',
+			);
 			new BaseEventBridgeConstruct(this, 'eventBridge', {
 				enableDebug: props?.stackOptions?.enableDebug,
 				options: {
@@ -306,6 +341,11 @@ export class BaseLambdaApiStack extends Stack {
 		}
 
 		if (props?.stackOptions?.triggers?.sns?.isEnabled) {
+			debugLog(
+				props?.stackOptions?.enableDebug,
+				BaseLambdaApiStack.name,
+				'Adding trigger: SNS topic',
+			);
 			const topicOptions = props?.stackOptions?.triggers?.sns?.topicOptions;
 			const subscriptionOptions =
 				props?.stackOptions?.triggers?.sns?.subscriptionOptions;
@@ -323,6 +363,11 @@ export class BaseLambdaApiStack extends Stack {
 		}
 
 		if (props?.stackOptions?.triggers?.sqs?.isEnabled) {
+			debugLog(
+				props?.stackOptions?.enableDebug,
+				BaseLambdaApiStack.name,
+				'Adding trigger: SQS queue',
+			);
 			new BaseSqsConstruct(this, 'sqs', {
 				enableDebug: props?.stackOptions?.enableDebug,
 				targetFunctions: [lambdaFunction],
@@ -340,6 +385,11 @@ export class BaseLambdaApiStack extends Stack {
 		}
 
 		if (props?.stackOptions?.triggers?.s3?.isEnabled) {
+			debugLog(
+				props?.stackOptions?.enableDebug,
+				BaseLambdaApiStack.name,
+				'Adding trigger: S3 bucket and object notifications',
+			);
 			const { bucket, existingBucket } = new BaseS3Construct(this, 's3', {
 				enableDebug: props?.stackOptions?.enableDebug,
 				options: {
@@ -363,6 +413,11 @@ export class BaseLambdaApiStack extends Stack {
 		}
 
 		if (props?.stackOptions?.triggers?.dynamodb?.isEnabled) {
+			debugLog(
+				props?.stackOptions?.enableDebug,
+				BaseLambdaApiStack.name,
+				'Adding trigger: DynamoDB table',
+			);
 			const { table, existingTable } = new BaseDynamoDBConstruct(
 				this,
 				'dynamodb',
@@ -393,10 +448,21 @@ export class BaseLambdaApiStack extends Stack {
 			}
 		}
 
+		debugLog(
+			props?.stackOptions?.enableDebug,
+			BaseLambdaApiStack.name,
+			`Attaching ${policies.length} custom policy statement(s) to the function role`,
+		);
 		policies.forEach((policy) => {
 			if (policy.principal === 'lambda') {
 				lambdaFunction.addToRolePolicy(policy.policy);
 			}
 		});
+
+		debugLog(
+			props?.stackOptions?.enableDebug,
+			BaseLambdaApiStack.name,
+			`Stack ${props.stackName} is ready`,
+		);
 	}
 }

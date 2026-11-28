@@ -5,6 +5,7 @@ import { generateISODate } from '@incloodsolutions/toolkit/utility';
 
 import { IBaseStackProps } from '../../types';
 import { BaseLambdaLayerConstruct } from '../constructs';
+import { debugLog } from '../debug-log';
 
 /**
  * A stack that publishes one Lambda layer on its own, so other stacks can import it by ARN
@@ -48,6 +49,12 @@ export class BaseLambdaLayerStack extends Stack {
 				}),
 		});
 
+		debugLog(
+			props?.stackOptions?.enableDebug,
+			BaseLambdaLayerStack.name,
+			`Creating layer stack ${props.stackName}`,
+			{ layerName: props?.stackOptions?.layerOptions?.layerVersionName },
+		);
 		new BaseLambdaLayerConstruct(this, 'layer', {
 			enableDebug: props?.stackOptions?.enableDebug,
 			options: {

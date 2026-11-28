@@ -8,6 +8,7 @@ import {
 import { Construct } from 'constructs';
 
 import { IBaseCdkConstructProps } from '../../types';
+import { debugLog } from '../debug-log';
 
 /**
  * Props for BaseSnsConstruct
@@ -74,6 +75,18 @@ export class BaseSnsConstruct extends Construct {
 					? `${topicOptions.topicName}.fifo`
 					: topicOptions?.topicName,
 		});
+		debugLog(
+			props?.enableDebug,
+			BaseSnsConstruct.name,
+			`Created SNS topic ${topicOptions?.topicName ?? id}`,
+			{ fifo: topicOptions?.fifo ?? false },
+		);
+		debugLog(
+			props?.enableDebug,
+			BaseSnsConstruct.name,
+			`Created SNS topic ${topicOptions?.topicName ?? id}`,
+			{ fifo: topicOptions?.fifo ?? false },
+		);
 
 		/**
 		 * Attach Lambda subscriptions to the topic
@@ -82,6 +95,12 @@ export class BaseSnsConstruct extends Construct {
 			props.options.targetFunctions.forEach((targetFunction) => {
 				/** Lets the function publish to the topic it is subscribed to */
 				this.topic.grantPublish(targetFunction);
+				debugLog(
+					props?.enableDebug,
+					BaseSnsConstruct.name,
+					`Subscribed ${targetFunction.node.id} to the topic and allowed it to publish`,
+					{ subscriptionOptions: props.options?.subscriptionOptions ?? {} },
+				);
 
 				this.topic.addSubscription(
 					/**

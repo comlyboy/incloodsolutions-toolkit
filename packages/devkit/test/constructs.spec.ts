@@ -29,9 +29,11 @@ import {
 } from 'aws-cdk-lib/aws-lambda';
 import { LogGroup } from 'aws-cdk-lib/aws-logs';
 import { RecordTarget } from 'aws-cdk-lib/aws-route53';
+import { EventType } from 'aws-cdk-lib/aws-s3';
 import { Source } from 'aws-cdk-lib/aws-s3-deployment';
 import { describe, expect, it } from 'vitest';
 
+import { BaseS3TriggerConstruct } from '../src/aws/cdk/constructs/s3-trigger-construct';
 import * as devkit from '../src/index';
 import {
 	BaseApiGatewayConstruct,
@@ -211,6 +213,53 @@ describe('BaseLambdaLayerConstruct', () => {
 		});
 		expect(c.existingLayer).toBeDefined();
 		expect(c.layer).toBeUndefined();
+	});
+});
+
+describe('BaseS3TriggerConstruct', () => {
+	it('wires an event notification for each configured event type', () => {
+		const s = stack();
+		new BaseS3TriggerConstruct(s, 'Trigger', {
+			options: {
+				eventMapList: [
+					{
+						targetFunction: fn(s),
+						eventTypes: [EventType.OBJECT_REMOVED],
+						filters: [{ suffix: '.csv' }],
+					},
+				],
+			},
+		} as never);
+		Template.fromStack(s).hasResourceProperties(
+			'Custom::S3BucketNotifications',
+			{
+				NotificationConfiguration: {
+					LambdaFunctionConfigurations: [
+						{
+							Events: ['s3:ObjectRemoved:*'],
+							Filter: {
+								Key: { FilterRules: [{ Name: 'suffix', Value: '.csv' }] },
+							},
+						},
+					],
+				},
+			},
+		);
+	});
+
+	it('defaults to the object created event', () => {
+		const s = stack();
+		new BaseS3TriggerConstruct(s, 'Trigger', {
+			options: { eventMapList: [{ targetFunction: fn(s) }] },
+		} as never);
+		Template.fromStack(s).hasResourceProperties(
+			'Custom::S3BucketNotifications',
+			{
+				NotificationConfiguration: {
+					LambdaFunctionConfigurations: [{ Events: ['s3:ObjectCreated:*'] }],
+				},
+			},
+		);
 	});
 });
 

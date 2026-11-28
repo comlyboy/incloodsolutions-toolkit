@@ -8,6 +8,7 @@ import {
 import { Construct } from 'constructs';
 
 import { IBaseCdkConstructProps } from '../../types';
+import { debugLog } from '../debug-log';
 
 /**
  * Props for BaseS3Construct
@@ -39,7 +40,7 @@ export interface IBucketCdkConstructProps {
 interface IS3ConstructProps extends Omit<
 	IBaseCdkConstructProps<IBucketCdkConstructProps>,
 	'appName' | 'stackName'
-> { }
+> {}
 
 /**
  * CDK construct for S3 bucket
@@ -69,17 +70,32 @@ export class BaseS3Construct extends Construct {
 				`${id}Name`,
 				props.options.fromExistingBucketName,
 			);
+			debugLog(
+				props?.enableDebug,
+				BaseS3Construct.name,
+				`Using existing S3 bucket by name ${props.options.fromExistingBucketName}`,
+			);
 		} else if (props.options?.fromExistingBucketArn) {
 			this.existingBucket = Bucket.fromBucketArn(
 				this,
 				`${id}Arn`,
 				props.options.fromExistingBucketArn,
 			);
+			debugLog(
+				props?.enableDebug,
+				BaseS3Construct.name,
+				`Using existing S3 bucket by ARN ${props.options.fromExistingBucketArn}`,
+			);
 		} else if (props.options?.fromExistingBucketAttribute) {
 			this.existingBucket = Bucket.fromBucketAttributes(
 				this,
 				`${id}Attribute`,
 				props.options.fromExistingBucketAttribute,
+			);
+			debugLog(
+				props?.enableDebug,
+				BaseS3Construct.name,
+				'Using existing S3 bucket from attributes',
 			);
 		} else {
 			// If no existing bucket is provided, create a new one
@@ -93,6 +109,11 @@ export class BaseS3Construct extends Construct {
 				removalPolicy:
 					props.options?.bucketOptions?.removalPolicy || RemovalPolicy.DESTROY,
 			});
+			debugLog(
+				props?.enableDebug,
+				BaseS3Construct.name,
+				`Created S3 bucket ${props.options?.bucketOptions?.bucketName ?? id}`,
+			);
 		}
 
 		/**

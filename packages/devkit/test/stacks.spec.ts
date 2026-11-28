@@ -5,14 +5,15 @@
 
 import { join } from 'node:path';
 
-import { App } from 'aws-cdk-lib';
+import { App, Duration } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { AttributeType, StreamViewType } from 'aws-cdk-lib/aws-dynamodb';
+import { Schedule } from 'aws-cdk-lib/aws-events';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Code } from 'aws-cdk-lib/aws-lambda';
 import { EventType } from 'aws-cdk-lib/aws-s3';
 import { SubscriptionFilter } from 'aws-cdk-lib/aws-sns';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { BaseLambdaApiStack, BaseLambdaLayerStack } from '../src/index';
 
@@ -447,6 +448,62 @@ describe('BaseLambdaApiStack', () => {
 			},
 		} as never);
 		expect(stack.region).toBe('us-east-1');
+	});
+});
+
+describe('debug logging', () => {
+	const allTriggers = {
+		apiGatewayV2: { isEnabled: true },
+		apiGatewayWebSocket: { isEnabled: true },
+		sns: { isEnabled: true },
+		sqs: { isEnabled: true },
+		s3: { isEnabled: true },
+		dynamodb: {
+			isEnabled: true,
+			options: {
+				tableOptions: {
+					partitionKey: { name: 'pk', type: AttributeType.STRING },
+				},
+			},
+		},
+		eventBridge: {
+			isEnabled: true,
+			options: { schedule: Schedule.rate(Duration.hours(1)) },
+		},
+	};
+
+	function captureLogs(enableDebug: boolean | undefined) {
+		const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+		try {
+			apiStack({ enableDebug, triggers: allTriggers });
+			return spy.mock.calls.map((call) => call.join(' ')).join('\n');
+		} finally {
+			spy.mockRestore();
+		}
+	}
+
+	it('prints nothing when enableDebug is off or not set', () => {
+		expect(captureLogs(false)).toBe('');
+		expect(captureLogs(undefined)).toBe('');
+	});
+
+	it('logs the stack and every construct it creates when enableDebug is on', () => {
+		const output = captureLogs(true);
+		for (const context of [
+			'BaseLambdaApiStack',
+			'BaseLambdaConstruct',
+			'BaseCloudwatchLogGroupConstruct',
+			'BaseApiGatewayV2Construct',
+			'BaseApiGatewayWebSocketConstruct',
+			'BaseSnsConstruct',
+			'BaseSqsConstruct',
+			'BaseS3Construct',
+			'BaseDynamoDBConstruct',
+			'BaseEventBridgeConstruct',
+		]) {
+			expect(output, context).toContain(`[${context}]`);
+		}
+		expect(output).toContain('Stack orders-api is ready');
 	});
 });
 

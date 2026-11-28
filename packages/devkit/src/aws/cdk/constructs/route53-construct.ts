@@ -19,6 +19,7 @@ import { Construct } from 'constructs';
 import { CustomException } from '@incloodsolutions/toolkit/error';
 
 import { IBaseCdkConstructProps } from '../../types';
+import { debugLog } from '../debug-log';
 
 /**
  * Props for BaseRoute53Construct
@@ -126,17 +127,32 @@ export class BaseRoute53Construct extends Construct {
 				'Default',
 				options.hostedZoneOptions,
 			);
+			debugLog(
+				props?.enableDebug,
+				BaseRoute53Construct.name,
+				`Created hosted zone ${options.hostedZoneOptions.zoneName}`,
+			);
 		} else if (options.fromExistingHostedZoneAttributes) {
 			this.hostedZone = HostedZone.fromHostedZoneAttributes(
 				this,
 				`${id}-hostedZone`,
 				options.fromExistingHostedZoneAttributes,
 			);
+			debugLog(
+				props?.enableDebug,
+				BaseRoute53Construct.name,
+				`Using existing hosted zone ${options.fromExistingHostedZoneAttributes.zoneName}`,
+			);
 		} else if (options.fromLookupOptions) {
 			this.hostedZone = HostedZone.fromLookup(
 				this,
 				`${id}-hostedZone`,
 				options.fromLookupOptions,
+			);
+			debugLog(
+				props?.enableDebug,
+				BaseRoute53Construct.name,
+				`Looked up hosted zone ${options.fromLookupOptions.domainName}`,
 			);
 		} else {
 			throw new CustomException(
@@ -175,6 +191,17 @@ export class BaseRoute53Construct extends Construct {
 		/**
 		 * CloudFormation output exposing the Route53 hosted zone ID
 		 */
+		debugLog(
+			props?.enableDebug,
+			BaseRoute53Construct.name,
+			'Added DNS records',
+			{
+				a: options.aRecords?.length ?? 0,
+				aaaa: options.aaaaRecords?.length ?? 0,
+				cname: options.cnameRecords?.length ?? 0,
+				txt: options.txtRecords?.length ?? 0,
+			},
+		);
 		new CfnOutput(this, 'Route53HostedZoneId', {
 			value: this.hostedZone.hostedZoneId,
 		});

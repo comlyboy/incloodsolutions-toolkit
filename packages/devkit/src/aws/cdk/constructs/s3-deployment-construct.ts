@@ -15,6 +15,7 @@ import { CustomException } from '@incloodsolutions/toolkit/error';
 import { ObjectType } from '@incloodsolutions/toolkit/interface';
 
 import { IBaseCdkConstructProps } from '../../types';
+import { debugLog } from '../debug-log';
 import { BaseCloudfrontConstruct } from './cloudfront-construct';
 import { BaseS3Construct } from './s3-construct';
 
@@ -138,6 +139,11 @@ export class BaseS3DeploymentConstruct extends Construct {
 				enableDebug: props.enableDebug,
 				options: { bucketOptions: props.options?.bucketOptions },
 			}).bucket;
+			debugLog(
+				props?.enableDebug,
+				BaseS3DeploymentConstruct.name,
+				'Created the destination S3 bucket',
+			);
 		}
 
 		/**
@@ -183,6 +189,11 @@ export class BaseS3DeploymentConstruct extends Construct {
 					},
 				},
 			}).distribution;
+			debugLog(
+				props?.enableDebug,
+				BaseS3DeploymentConstruct.name,
+				'Created the CloudFront distribution in front of the bucket',
+			);
 		}
 
 		/**
@@ -210,5 +221,16 @@ export class BaseS3DeploymentConstruct extends Construct {
 				props.options?.bucketDeploymentOptions?.destinationBucket ||
 				this.bucket,
 		} as BucketDeploymentProps);
+		debugLog(
+			props?.enableDebug,
+			BaseS3DeploymentConstruct.name,
+			'Created the bucket deployment',
+			{
+				invalidatesDistribution: Boolean(
+					this.distribution ||
+					props.options?.bucketDeploymentOptions?.distribution,
+				),
+			},
+		);
 	}
 }

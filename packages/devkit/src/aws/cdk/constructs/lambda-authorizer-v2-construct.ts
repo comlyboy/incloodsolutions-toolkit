@@ -8,6 +8,7 @@ import { Function } from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 
 import { IBaseCdkConstructProps } from '../../types';
+import { debugLog } from '../debug-log';
 
 /**
  * Props for BaseLambdaAuthoriserV2Construct
@@ -78,6 +79,11 @@ export class BaseLambdaAuthoriserV2Construct extends Construct {
 				HttpLambdaResponseType.SIMPLE,
 			],
 		});
+		debugLog(
+			props?.enableDebug,
+			BaseLambdaAuthoriserV2Construct.name,
+			`Created HTTP authoriser backed by ${props.handlerFunction.node.id}`,
+		);
 
 		/**
 		 * CloudFormation output exposing the authorizer ID

@@ -8,6 +8,7 @@ import { Queue, QueueProps } from 'aws-cdk-lib/aws-sqs';
 import { Construct } from 'constructs';
 
 import { IBaseCdkConstructProps } from '../../types';
+import { debugLog } from '../debug-log';
 
 /**
  * Props for BaseSqsConstruct
@@ -83,6 +84,12 @@ export class BaseSqsConstruct extends Construct {
 			removalPolicy:
 				props?.options?.queueOptions?.removalPolicy || RemovalPolicy.DESTROY,
 		});
+		debugLog(
+			props?.enableDebug,
+			BaseSqsConstruct.name,
+			`Created SQS queue ${props?.options?.queueOptions?.queueName ?? id}`,
+			{ fifo: props?.options?.queueOptions?.fifo ?? false },
+		);
 
 		/**
 		 * Attach Lambda event source mappings for queue consumption
@@ -91,6 +98,11 @@ export class BaseSqsConstruct extends Construct {
 			props.targetFunctions.forEach((targetFunction, index) => {
 				/** Lets the function read, delete and inspect messages, which the mapping needs */
 				this.queue.grantConsumeMessages(targetFunction);
+				debugLog(
+					props?.enableDebug,
+					BaseSqsConstruct.name,
+					`Allowed ${targetFunction.node.id} to consume the queue`,
+				);
 
 				new EventSourceMapping(this, `${id}-eventSourceMap${index + 1}`, {
 					...props?.options?.eventSourceMappingOptions,

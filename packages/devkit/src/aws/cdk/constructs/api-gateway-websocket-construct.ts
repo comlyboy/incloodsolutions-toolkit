@@ -11,6 +11,7 @@ import { Function } from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 
 import { IBaseCdkConstructProps } from '../../types';
+import { debugLog } from '../debug-log';
 
 /**
  * Props for BaseApiGatewayWebSocketConstruct
@@ -123,6 +124,11 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 					),
 			},
 		});
+		debugLog(
+			props?.enableDebug,
+			BaseApiGatewayWebSocketConstruct.name,
+			`Created WebSocket API ${props.options?.webSocketApiOptions?.apiName ?? `${props.stackName}-ws`} with $connect, $disconnect and $default routes`,
+		);
 
 		/**
 		 * Custom message route (e.g. "notifications")
@@ -137,6 +143,11 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 						props.options?.targetFunction,
 					),
 			});
+			debugLog(
+				props?.enableDebug,
+				BaseApiGatewayWebSocketConstruct.name,
+				`Added WebSocket route ${route.path}`,
+			);
 		});
 
 		/**
@@ -150,6 +161,11 @@ export class BaseApiGatewayWebSocketConstruct extends Construct {
 			...(props.options?.webSocketStageOptions || {}),
 			webSocketApi: this.socketApi,
 		});
+		debugLog(
+			props?.enableDebug,
+			BaseApiGatewayWebSocketConstruct.name,
+			`Deployed WebSocket stage ${webSocketStage.stageName}`,
+		);
 
 		/**
 		 * Lets the function push messages to, and close, connected clients

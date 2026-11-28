@@ -9,6 +9,7 @@ import {
 import { Construct } from 'constructs';
 
 import { IBaseCdkConstructProps } from '../../types';
+import { debugLog } from '../debug-log';
 
 /**
  * Props for BaseRolePolicyConstruct
@@ -80,12 +81,23 @@ export class BaseRolePolicyConstruct extends Construct {
 					 */
 					new PolicyStatement(policy),
 				);
+				debugLog(
+					props?.enableDebug,
+					BaseRolePolicyConstruct.name,
+					`Added policy statement to role: ${policy.actions?.join(', ')}`,
+				);
 			});
 		}
 
 		/**
 		 * Apply removal policy (useful for non-production environments)
 		 */
+		debugLog(
+			props?.enableDebug,
+			BaseRolePolicyConstruct.name,
+			`Created IAM role ${id}`,
+			{ policyStatements: props?.policies?.length ?? 0 },
+		);
 		this.role.applyRemovalPolicy(RemovalPolicy.DESTROY);
 
 		/**

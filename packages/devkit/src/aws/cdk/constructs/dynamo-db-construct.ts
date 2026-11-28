@@ -186,6 +186,13 @@ export class BaseDynamoDBConstruct extends Construct implements IBaseConstruct {
 						? props.options.tableOptions.deletionProtection
 						: props.stage === 'production',
 			});
+			if (this.enableDebug) {
+				consoleLog({
+					context: BaseDynamoDBConstruct.name,
+					message: `Created Dynamo-DB table ${props.options?.tableOptions?.tableName ?? id}`,
+					data: { stream: props.options?.tableOptions?.stream ?? 'none' },
+				});
+			}
 
 			/**
 			 * Attach Global Secondary Indexes (GSI)

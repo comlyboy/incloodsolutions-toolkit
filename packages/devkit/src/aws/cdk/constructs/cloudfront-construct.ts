@@ -7,6 +7,7 @@ import {
 import { Construct } from 'constructs';
 
 import { IBaseCdkConstructProps } from '../../types';
+import { debugLog } from '../debug-log';
 
 /**
  * Props for BaseCloudfrontConstruct
@@ -90,5 +91,10 @@ export class BaseCloudfrontConstruct extends Construct {
 				},
 			],
 		});
+		debugLog(
+			props?.enableDebug,
+			BaseCloudfrontConstruct.name,
+			`Created CloudFront distribution ${id}`,
+		);
 	}
 }

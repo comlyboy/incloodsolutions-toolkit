@@ -3,6 +3,7 @@ import { Vpc, VpcProps } from 'aws-cdk-lib/aws-ec2';
 import { Construct } from 'constructs';
 
 import { IBaseCdkConstructProps } from '../../types';
+import { debugLog } from '../debug-log';
 
 /**
  * Props for BaseVpcConstruct
@@ -38,6 +39,10 @@ export class BaseVpcConstruct extends Construct {
 
 		this.vpc = new Vpc(this, 'Default', {
 			...(props.options?.vpcOptions || {}),
+		});
+		debugLog(props?.enableDebug, BaseVpcConstruct.name, `Created VPC ${id}`, {
+			maxAzs: props.options?.vpcOptions?.maxAzs,
+			natGateways: props.options?.vpcOptions?.natGateways,
 		});
 
 		/**

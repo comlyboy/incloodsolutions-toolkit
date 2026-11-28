@@ -12,6 +12,7 @@ import { Construct } from 'constructs';
 import { CustomException } from '@incloodsolutions/toolkit/error';
 
 import { IBaseCdkConstructProps, IBaseConstruct } from '../../types';
+import { debugLog } from '../debug-log';
 
 /**
  * Properties for configuring the API Gateway v2 construct
@@ -111,6 +112,15 @@ export class BaseApiGatewayV2Construct
 				],
 			},
 		});
+		debugLog(
+			this.enableDebug,
+			BaseApiGatewayV2Construct.name,
+			`Created HTTP API ${props?.options?.gatewayOptions?.apiName ?? id}`,
+			{
+				allowOrigins:
+					props.options?.gatewayOptions?.corsPreflight?.allowOrigins,
+			},
+		);
 
 		/**
 		 * Ensure at least one handler function is provided
@@ -133,6 +143,11 @@ export class BaseApiGatewayV2Construct
 						 */
 						integration: new HttpLambdaIntegration('routes', handlerFunc),
 					} as AddRoutesOptions);
+					debugLog(
+						this.enableDebug,
+						BaseApiGatewayV2Construct.name,
+						`Route created: ${route.methods?.join(',') ?? 'ANY'} ${route.path} -> ${handlerFunc.node.id}`,
+					);
 				});
 			});
 		}

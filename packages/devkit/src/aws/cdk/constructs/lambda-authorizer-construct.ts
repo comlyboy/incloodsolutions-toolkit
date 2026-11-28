@@ -7,6 +7,7 @@ import { Function } from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 
 import { IBaseCdkConstructProps } from '../../types';
+import { debugLog } from '../debug-log';
 
 /**
  * Props for BaseLambdaAuthoriserConstruct
@@ -62,6 +63,11 @@ export class BaseLambdaAuthoriserConstruct extends Construct {
 			 */
 			handler: props.handlerFunction,
 		});
+		debugLog(
+			props?.enableDebug,
+			BaseLambdaAuthoriserConstruct.name,
+			`Created token authoriser backed by ${props.handlerFunction.node.id}`,
+		);
 
 		/**
 		 * CloudFormation output exposing the authorizer ARN

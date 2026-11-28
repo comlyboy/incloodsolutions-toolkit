@@ -5,6 +5,7 @@ import { Function } from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 
 import { IBaseCdkConstructProps } from '../../types';
+import { debugLog } from '../debug-log';
 
 /**
  * Props for BaseEventBridgeConstruct
@@ -53,6 +54,11 @@ export class BaseEventBridgeConstruct extends Construct {
 				props?.options?.eventBridgeOptions?.description ||
 				'An Event-bridge rule',
 		});
+		debugLog(
+			props?.enableDebug,
+			BaseEventBridgeConstruct.name,
+			`Created EventBridge rule ${props?.options?.eventBridgeOptions?.ruleName ?? id}`,
+		);
 
 		/**
 		 * Attach Lambda targets to the rule
@@ -65,6 +71,11 @@ export class BaseEventBridgeConstruct extends Construct {
 					 * Note: Each target function is added to the rule as a separate target, allowing multiple functions to be triggered by the same rule.
 					 */
 					new LambdaFunction(targetFunction),
+				);
+				debugLog(
+					props?.enableDebug,
+					BaseEventBridgeConstruct.name,
+					`Added Lambda target ${targetFunction.node.id} to the rule`,
 				);
 			});
 		}

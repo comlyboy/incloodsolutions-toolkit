@@ -10,6 +10,7 @@ import {
 import { Construct } from 'constructs';
 
 import { IBaseCdkConstructProps } from '../../types';
+import { debugLog } from '../debug-log';
 
 /**
  * Props for BaseLambdaLayerConstruct
@@ -80,6 +81,11 @@ export class BaseLambdaLayerConstruct extends Construct {
 				`${id}-Arn`,
 				props?.options?.fromExistingLayerArn,
 			);
+			debugLog(
+				props?.enableDebug,
+				BaseLambdaLayerConstruct.name,
+				`Using existing Lambda layer from ARN ${props?.options?.fromExistingLayerArn}`,
+			);
 
 			/**
 			 * Import layer using attributes
@@ -89,6 +95,11 @@ export class BaseLambdaLayerConstruct extends Construct {
 				this,
 				`${id}-Attribute`,
 				props?.options?.fromExistingLayerAttribute,
+			);
+			debugLog(
+				props?.enableDebug,
+				BaseLambdaLayerConstruct.name,
+				'Using existing Lambda layer from attributes',
 			);
 
 			/**
@@ -121,6 +132,11 @@ export class BaseLambdaLayerConstruct extends Construct {
 				 */
 				compatibleRuntimes: [Runtime.NODEJS_22_X, Runtime.NODEJS_24_X],
 			} as LayerVersionProps);
+			debugLog(
+				props?.enableDebug,
+				BaseLambdaLayerConstruct.name,
+				`Created Lambda layer ${props?.options?.layerOptions?.layerVersionName ?? id}`,
+			);
 		}
 
 		/**
