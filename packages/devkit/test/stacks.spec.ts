@@ -11,6 +11,7 @@ import { AttributeType, StreamViewType } from 'aws-cdk-lib/aws-dynamodb';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import { Code } from 'aws-cdk-lib/aws-lambda';
 import { EventType } from 'aws-cdk-lib/aws-s3';
+import { SubscriptionFilter } from 'aws-cdk-lib/aws-sns';
 import { describe, expect, it } from 'vitest';
 
 import { BaseLambdaApiStack, BaseLambdaLayerStack } from '../src/index';
@@ -105,6 +106,54 @@ describe('BaseLambdaApiStack', () => {
 		});
 		template.hasResourceProperties('AWS::SQS::Queue', {
 			QueueName: 'orders-api',
+		});
+	});
+
+	it('applies SNS topic and subscription options and lets the function publish', () => {
+		const template = apiStack({
+			triggers: {
+				sns: {
+					isEnabled: true,
+					topicOptions: { displayName: 'Orders' },
+					subscriptionOptions: {
+						filterPolicy: {
+							kind: SubscriptionFilter.stringFilter({ allowlist: ['order'] }),
+						},
+					},
+				},
+			},
+		});
+		template.hasResourceProperties('AWS::SNS::Topic', {
+			TopicName: 'orders-api',
+			DisplayName: 'Orders',
+		});
+		template.hasResourceProperties('AWS::SNS::Subscription', {
+			Protocol: 'lambda',
+			FilterPolicy: { kind: ['order'] },
+		});
+		template.hasResourceProperties('AWS::IAM::Policy', {
+			PolicyDocument: {
+				Statement: Match.arrayWith([
+					Match.objectLike({ Action: 'sns:Publish' }),
+				]),
+			},
+		});
+	});
+
+	it('gives FIFO topics and queues a default name ending in .fifo', () => {
+		const template = apiStack({
+			triggers: {
+				sns: { isEnabled: true, topicOptions: { fifo: true } },
+				sqs: { isEnabled: true, queueOptions: { fifo: true } },
+			},
+		});
+		template.hasResourceProperties('AWS::SNS::Topic', {
+			TopicName: 'orders-api.fifo',
+			FifoTopic: true,
+		});
+		template.hasResourceProperties('AWS::SQS::Queue', {
+			QueueName: 'orders-api.fifo',
+			FifoQueue: true,
 		});
 	});
 

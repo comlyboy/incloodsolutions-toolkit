@@ -22,6 +22,7 @@ import {
 import { EventType, NotificationKeyFilter } from 'aws-cdk-lib/aws-s3';
 import { LambdaDestination } from 'aws-cdk-lib/aws-s3-notifications';
 import { TopicProps } from 'aws-cdk-lib/aws-sns';
+import { LambdaSubscriptionProps } from 'aws-cdk-lib/aws-sns-subscriptions';
 import { QueueProps } from 'aws-cdk-lib/aws-sqs';
 
 import { CustomException } from '@incloodsolutions/toolkit/error';
@@ -54,9 +55,11 @@ import {
  * - `apiGatewayWebSocket`: a WebSocket API ({@link BaseApiGatewayWebSocketConstruct}) whose
  *   `$connect`, `$disconnect`, `$default` and custom `routes` invoke the function. The stage is
  *   named after `stackOptions.stage` unless `webSocketStageOptions.stageName` is set.
- * - `eventBridge`, `sns`: a rule or topic that invokes the function. Each is named after
- *   `stackName` unless a name is given.
- * - `sqs`: a queue (named after `stackName` unless a name is given) the function consumes. The
+ * - `eventBridge`: a rule that invokes the function, named after `stackName` unless a name is given.
+ * - `sns`: a topic (`topicOptions`, named after `stackName` unless a name is given) the function is
+ *   subscribed to, with optional `subscriptionOptions` (`filterPolicy`, `deadLetterQueue`). The
+ *   function is also allowed to publish to it.
+ * - `sqs`: a queue (`queueOptions`, named after `stackName` unless a name is given) the function consumes. The
  *   function is granted permission to receive and delete messages, and `eventSourceMappingOptions`
  *   tunes the mapping (`batchSize` and so on).
  * - `s3`: a new or existing bucket the function can read and write. Object events (`events`,
@@ -121,7 +124,9 @@ export class BaseLambdaApiStack extends Stack {
 				};
 				sns?: {
 					isEnabled?: boolean;
-					options?: TopicProps;
+					topicOptions?: TopicProps;
+					/** Subscription settings, such as `filterPolicy` or a `deadLetterQueue`. */
+					subscriptionOptions?: LambdaSubscriptionProps;
 				};
 				sqs?: {
 					isEnabled?: boolean;
@@ -301,18 +306,23 @@ export class BaseLambdaApiStack extends Stack {
 		}
 
 		if (props?.stackOptions?.triggers?.sns?.isEnabled) {
-			new BaseSnsConstruct(this, 'sns', {
+			const topicOptions = props?.stackOptions?.triggers?.sns?.topicOptions;
+			const subscriptionOptions =
+				props?.stackOptions?.triggers?.sns?.subscriptionOptions;
+			const { topic } = new BaseSnsConstruct(this, 'sns', {
 				enableDebug: props?.stackOptions?.enableDebug,
 				options: {
 					targetFunctions: [lambdaFunction],
+					subscriptionOptions,
 					topicOptions: {
-						...(props?.stackOptions?.triggers?.sns.options || {}),
-						topicName:
-							props?.stackOptions?.triggers?.sns?.options?.topicName ||
-							props.stackName,
+						...(topicOptions || {}),
+						topicName: topicOptions?.topicName || props.stackName,
 					},
 				},
 			});
+
+			// Lets the function publish to its own topic as well as receive from it.
+			topic.grantPublish(lambdaFunction);
 		}
 
 		if (props?.stackOptions?.triggers?.sqs?.isEnabled) {

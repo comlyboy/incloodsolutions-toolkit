@@ -46,7 +46,8 @@ interface ISqsConstructProps extends Omit<
  * CDK construct for SQS queue with Lambda integration
  *
  * Responsibilities:
- * - Creates an SQS queue with configurable options
+ * - Creates an SQS queue with configurable options (a FIFO queue's name gets a `.fifo` suffix
+ *   when it lacks one)
  * - Attaches one or more Lambda consumers via event source mappings and grants them permission
  *   to consume messages
  * - Applies default retry behaviour
@@ -66,6 +67,14 @@ export class BaseSqsConstruct extends Construct {
 
 		this.queue = new Queue(this, 'Default', {
 			...props?.options?.queueOptions,
+
+			// FIFO queue names must end with '.fifo'
+			queueName:
+				props?.options?.queueOptions?.fifo &&
+				props.options.queueOptions.queueName &&
+				!props.options.queueOptions.queueName.endsWith('.fifo')
+					? `${props.options.queueOptions.queueName}.fifo`
+					: props?.options?.queueOptions?.queueName,
 
 			/**
 			 * Removal policy applied to the queue

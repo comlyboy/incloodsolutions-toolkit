@@ -336,6 +336,19 @@ describe('BaseSqsConstruct', () => {
 		Template.fromStack(s).resourceCountIs('AWS::Lambda::EventSourceMapping', 1);
 	});
 
+	it('appends .fifo to a FIFO queue name that lacks it, and keeps one that has it', () => {
+		const s = stack();
+		new BaseSqsConstruct(s, 'A', {
+			options: { queueOptions: { fifo: true, queueName: 'orders' } },
+		});
+		new BaseSqsConstruct(s, 'B', {
+			options: { queueOptions: { fifo: true, queueName: 'jobs.fifo' } },
+		});
+		const t = Template.fromStack(s);
+		t.hasResourceProperties('AWS::SQS::Queue', { QueueName: 'orders.fifo' });
+		t.hasResourceProperties('AWS::SQS::Queue', { QueueName: 'jobs.fifo' });
+	});
+
 	it('grants each target function permission to consume the queue', () => {
 		const s = stack();
 		new BaseSqsConstruct(s, 'Queue', {
@@ -352,6 +365,19 @@ describe('BaseSqsConstruct', () => {
 });
 
 describe('BaseSnsConstruct', () => {
+	it('appends .fifo to a FIFO topic name that lacks it, and keeps one that has it', () => {
+		const s = stack();
+		new BaseSnsConstruct(s, 'A', {
+			options: { topicOptions: { fifo: true, topicName: 'orders' } },
+		} as never);
+		new BaseSnsConstruct(s, 'B', {
+			options: { topicOptions: { fifo: true, topicName: 'jobs.fifo' } },
+		} as never);
+		const t = Template.fromStack(s);
+		t.hasResourceProperties('AWS::SNS::Topic', { TopicName: 'orders.fifo' });
+		t.hasResourceProperties('AWS::SNS::Topic', { TopicName: 'jobs.fifo' });
+	});
+
 	it('creates a topic', () => {
 		const s = stack();
 		const c = new BaseSnsConstruct(s, 'Topic', {

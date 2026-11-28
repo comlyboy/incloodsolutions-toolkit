@@ -1,7 +1,10 @@
 import { CfnOutput, RemovalPolicy } from 'aws-cdk-lib';
 import { Function } from 'aws-cdk-lib/aws-lambda';
 import { Topic, TopicProps } from 'aws-cdk-lib/aws-sns';
-import { LambdaSubscription } from 'aws-cdk-lib/aws-sns-subscriptions';
+import {
+	LambdaSubscription,
+	LambdaSubscriptionProps,
+} from 'aws-cdk-lib/aws-sns-subscriptions';
 import { Construct } from 'constructs';
 
 import { IBaseCdkConstructProps } from '../../types';
@@ -24,6 +27,12 @@ interface ISnsConstructProps extends Omit<
 		 * Each function will receive messages published to the topic
 		 */
 		readonly targetFunctions: Function[];
+
+		/**
+		 * Settings applied to every Lambda subscription, such as `filterPolicy`,
+		 * `filterPolicyWithMessageBody` or a `deadLetterQueue`
+		 */
+		readonly subscriptionOptions?: LambdaSubscriptionProps;
 	}>,
 	'appName' | 'stage' | 'stackName'
 > {}
@@ -32,8 +41,9 @@ interface ISnsConstructProps extends Omit<
  * CDK construct for SNS topic with Lambda subscriptions
  *
  * Responsibilities:
- * - Creates an SNS topic with configurable options
- * - Subscribes one or more Lambda functions to the topic
+ * - Creates an SNS topic with configurable options (a FIFO topic's name gets a `.fifo` suffix
+ *   when it lacks one)
+ * - Subscribes one or more Lambda functions to the topic (with optional filter policy / dead-letter queue)
  * - Applies a removal policy
  * - Exposes the topic ARN as a CloudFormation output
  */
@@ -52,7 +62,17 @@ export class BaseSnsConstruct extends Construct {
 		// Not 'Default' like the other constructs: `LambdaSubscription` creates its subscription
 		// inside the function using the topic's id, and `<function>/Default` would get the same
 		// CloudFormation logical id as the function itself.
-		this.topic = new Topic(this, id, props.options?.topicOptions);
+		const topicOptions = props.options?.topicOptions;
+		this.topic = new Topic(this, id, {
+			...topicOptions,
+			// FIFO topic names must end with '.fifo'
+			topicName:
+				topicOptions?.fifo &&
+				topicOptions.topicName &&
+				!topicOptions.topicName.endsWith('.fifo')
+					? `${topicOptions.topicName}.fifo`
+					: topicOptions?.topicName,
+		});
 
 		/**
 		 * Attach Lambda subscriptions to the topic
@@ -64,7 +84,10 @@ export class BaseSnsConstruct extends Construct {
 					 * Lambda subscription target
 					 * Note: Each target function is added to the topic as a separate subscription, allowing multiple functions to receive messages from the same topic.
 					 */
-					new LambdaSubscription(targetFunction),
+					new LambdaSubscription(
+						targetFunction,
+						props.options?.subscriptionOptions,
+					),
 				);
 			});
 		}
