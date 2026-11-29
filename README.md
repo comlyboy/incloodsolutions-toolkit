@@ -213,15 +213,14 @@ uses `moduleResolution: "bundler"` + `customConditions: ["node"]` (so `exports` 
 `npm run package` in any package runs its build and then `npm pack` to produce a
 publishable tarball — use it to verify a package before release.
 
-Releases are automated by [`.github/workflows/publish.yml`](./.github/workflows/publish.yml).
-Pushing a branch named `publish-<package-dir>` (for example `publish-toolkit`,
-`publish-node`, `publish-react`, `publish-devkit`) triggers a job that refuses to republish
-an existing version, runs `npm ci` at the repo root, builds that package with
-`turbo run build --filter=./packages/<package-dir>` (its workspace dependencies are built
-first), and runs `npm publish --access=public` in `packages/<package-dir>`. Bump the version
-in the package's `package.json` before pushing. When a release needs a new version of
-`@incloodsolutions/toolkit`, publish `toolkit` first: the other packages depend on it by
-version range.
+Releases are automated by [`.github/workflows/publish.yml`](./.github/workflows/publish.yml),
+which you run by hand: in GitHub, open **Actions > Publish library to npm > Run workflow**,
+choose the branch and pick the library (`toolkit`, `node`, `react`, `devkit` or `mcp`). The job
+refuses to republish an existing version, runs `npm ci` at the repo root, builds that package
+with `npm run build:<library>`, and runs `npm publish --access=public` in
+`packages/<library>`. Bump the version in the package's `package.json` and push it before
+running the workflow. When a release needs a new version of `@incloodsolutions/toolkit`,
+publish `toolkit` first: the other packages depend on it by version range.
 
 ## Contributing
 

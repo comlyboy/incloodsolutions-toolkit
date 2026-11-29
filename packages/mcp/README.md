@@ -336,10 +336,10 @@ Source layout:
 
 ## Publishing
 
-Releases are automated by the monorepo's `.github/workflows/publish.yml` workflow. Pushing
-to the `publish-mcp` branch bumps through the pipeline, which refuses to republish an
-existing version, runs `npm run build`, and publishes with `--access=public`. Bump the
-version locally first:
+Releases are automated by the monorepo's `.github/workflows/publish.yml` workflow, which you
+run by hand (**Actions > Publish library to npm > Run workflow**, then choose `mcp`). It
+refuses to republish an existing version, builds the package, and publishes with
+`--access=public`. Bump the version locally and push it first:
 
 ```bash
 npm run version:patch   # npm version patch, no git tag

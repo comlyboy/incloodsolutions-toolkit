@@ -1,13 +1,21 @@
 name: Publish library to npm
 
+# Run manually: Actions > Publish library to npm > Run workflow, then pick the library.
+# The workflow builds and publishes the code of the branch you run it on.
 on:
-  push:
-    branches:
-      - publish-toolkit
-      - publish-node
-      - publish-react
-      # - publish-angular
-      - publish-devkit
+  workflow_dispatch:
+    inputs:
+      library:
+        description: Library to publish (the folder name under packages/)
+        type: choice
+        required: true
+        options:
+          - toolkit
+          - node
+          - react
+          - devkit
+          - mcp
+          # - angular
 
 jobs:
   publish-library:
@@ -18,6 +26,7 @@ jobs:
       id-token: write  # required for npm provenance
 
     env:
+      LIBRARY: ${{ inputs.library }}
       PACKAGE_NAME: ""
       LOCAL_VERSION: ""
       PUBLISHED_VERSION: ""
@@ -37,12 +46,13 @@ jobs:
       - name: Resolve package info
         run: |
           echo "▶ [1/5] Resolving package info"
+          echo "  Library: $LIBRARY"
           echo "  Branch: $GITHUB_REF_NAME"
           echo "  Commit: $GITHUB_SHA"
           echo "  Triggered by: $GITHUB_ACTOR"
           echo "  Node: $(node -v) | npm: $(npm -v)"
 
-          WORKING_DIRECTORY="packages/${GITHUB_REF_NAME#publish-}"
+          WORKING_DIRECTORY="packages/$LIBRARY"
           echo "WORKING_DIRECTORY=$WORKING_DIRECTORY" >> "$GITHUB_ENV"
           echo "  Package folder: /$WORKING_DIRECTORY"
 
@@ -85,7 +95,7 @@ jobs:
       - name: Build
         run: |
           echo "▶ [4/5] Building $PACKAGE_NAME@$LOCAL_VERSION (and the workspace packages it depends on)"
-          npm run "build:${GITHUB_REF_NAME#publish-}"
+          npm run "build:$LIBRARY"
           echo "✅ Build finished. Output in /$WORKING_DIRECTORY/dist:"
           ls -1 "$WORKING_DIRECTORY/dist" | head -30
 
